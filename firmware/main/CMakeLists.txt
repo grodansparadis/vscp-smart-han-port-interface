@@ -21,16 +21,16 @@ idf_component_register(SRCS "vscp-ws2.c" "main.c"
                             "p1parser.c"
                             "han.c"
                             "linkclient.c"
-                            "${VSCP_FIRMWARE_DIR}/common/vscp-link-protocol.c"
-                            "${VSCP_FIRMWARE_DIR}/common/vscp-firmware-helper.c"
-                            "${VSCP_FIRMWARE_DIR}/common/vscp-crc.c"
-                            "${VSCP_FIRMWARE_DIR}/common/vscp-aes.c"
+                            "${VSCP_FIRMWARE_DIR}/src/vscp-link-protocol.c"
+                            "${VSCP_FIRMWARE_DIR}/src/vscp-firmware-helper.c"
+                            "${VSCP_FIRMWARE_DIR}/src/vscp-crc.c"
+                            "${VSCP_FIRMWARE_DIR}/src/vscp-aes.c"
 
                     EMBED_TXTFILES "web/power-body.html"
                                    "web/p1-default.json"
                                    "web/p1-body.html"
                     INCLUDE_DIRS "." 
-                                  "${VSCP_FIRMWARE_DIR}/common/"
+                                  "${VSCP_FIRMWARE_DIR}/src/"
                     REQUIRES mbedtls
                              spi_flash
                              esp_partition
