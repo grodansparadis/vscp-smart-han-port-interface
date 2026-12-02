@@ -1,0 +1,195 @@
+# HAN P1 parser
+
+The parser reads telegrams from the meter, checks them and turns the
+readings into [VSCP events](vscp-events.md) and data for the
+[power meter page](power-meter.md).
+
+Open **Configuration → HAN P1 Parser** (`/cfgp1`) to see its status and edit
+its configuration.
+
+## Telegrams
+
+A telegram is sent by the meter every 1 to 10 seconds. It looks like this
+(Sagemcom T211, shortened):
+
+```
+/ELL5\253833635_A
+
+0-0:1.0.0(260812210903W)
+1-0:1.8.0(00113495.929*kWh)
+1-0:2.8.0(00000000.001*kWh)
+1-0:1.7.0(0001.780*kW)
+1-0:32.7.0(232.4*V)
+1-0:31.7.0(002.7*A)
+!7B87
+```
+
+- The first line, starting with `/`, identifies the meter.
+- Each data line is an OBIS code followed by the value and unit in
+  parentheses. If a line has several groups, the last one is used.
+- `!` ends the telegram and is followed by a CRC16 (CRC16/ARC, polynomial
+  0xA001) over every character from `/` up to and including `!`.
+
+Telegrams with a wrong CRC are dropped and counted as **CRC errors**.
+
+## Status
+
+| Field | Meaning |
+| ----- | ------- |
+| Telegrams | Telegrams received with a correct CRC since start |
+| Last telegram | Time since the last good telegram |
+| CRC errors | Telegrams dropped because the CRC did not match, and telegrams longer than 2048 bytes |
+| Events sent | Measurement and alarm events sent |
+| Meter | The meter identification (header line, or `0-0:96.1.0` if the meter sends it) |
+| Last problem | The latest CRC error or UART problem |
+| Last telegram | The full text of the latest good telegram |
+
+If no telegram arrives for 60 seconds, the readings on the power page are
+marked as not available.
+
+## Configuration
+
+The configuration is JSON and uses the same format as the
+[vscpl2drv-energy-p1](https://github.com/grodansparadis/vscpl2drv-energy-p1)
+driver, so `items` and `alarms` can be copied between the two. Keys the node
+does not use (`logging`, `write`, `debug`, `key-file` and the serial `port`,
+`hwflowctrl`, `swflowctrl`, `dtr-on-start`) are accepted and ignored.
+
+| Button | What it does |
+| ------ | ------------ |
+| Save | Checks the configuration, stores it in the node and uses it at once |
+| Reload saved | Loads the configuration in use into the editor |
+| Load defaults | Loads the built in defaults into the editor (press Save to use them) |
+| Use defaults | Removes the saved configuration; the built in defaults are used |
+
+A configuration with errors is not saved. The message says what is wrong,
+for example `items[3]: "vscp-type" is missing`.
+
+```json
+{
+  "serial": {"baudrate": 115200, "bits": 8, "parity": "N", "stopbits": 1, "rx-gpio": 20, "rx-invert": false},
+  "event-interval": 10,
+  "items": [
+    {"token": "1-0:1.8.0", "description": "Active energy import (from grid)", "vscp-class": 1040, "vscp-type": 13, "sensorindex": 0, "guid-lsb": 0, "zone": 0, "subzone": 0, "factor": 1, "units": {"kWh": 1}, "store": "energy_out"}
+  ],
+  "alarms": []
+}
+```
+
+### serial
+
+| Key | Default | Description |
+| --- | ------- | ----------- |
+| `baudrate` | 115200 | HAN/P1 is always 115200 |
+| `bits` | 8 | Data bits, 5-8 |
+| `parity` | `"N"` | `"N"`, `"E"` or `"O"` |
+| `stopbits` | 1 | 1 or 2 |
+| `rx-gpio` | 20 | GPIO the meter data is connected to |
+| `rx-invert` | false | Invert the data in the ESP32. Use `true` if the board has no inverting transistor (see [Hardware](hardware.md#data-signal)) |
+
+Changes to `serial` take effect at once.
+
+### event-interval
+
+Seconds between measurement events, 0-3600. With `0` events are sent for
+every telegram, as the driver does. A meter that sends every second with 26
+items would then produce 26 events a second, so the default is `10`.
+[Alarms](#alarms) are checked on every telegram regardless.
+
+### items
+
+One entry per reading to send as a VSCP event.
+
+| Key | Required | Description |
+| --- | :------: | ----------- |
+| `token` | yes | OBIS code, matched against the start of the line, e.g. `"1-0:1.8.0"` |
+| `description` | | Free text |
+| `vscp-class` | yes | `10`, `60`, `65`, `1040` or `1060`. See [VSCP events](vscp-events.md) |
+| `vscp-type` | yes | VSCP measurement type, e.g. 13 energy, 14 power, 5 current, 16 voltage, 64 reactive power, 65 reactive energy |
+| `sensorindex` | | 0-255 (0-7 for class 10) |
+| `guid-lsb` | | Least significant byte of the event GUID, 0-255 |
+| `zone`, `subzone` | | 0-255 |
+| `factor` | | The meter value is multiplied by this. Use 1000 to send kW as W |
+| `units` | | Map from the meter's unit to a VSCP unit code, e.g. `{"kW": 0}`. Case is ignored |
+| `store` | | Name used by alarms |
+
+If the meter's unit is not in `units`, unit code 0 is used and a warning is
+logged once.
+
+### alarms
+
+| Key | Description |
+| --- | ----------- |
+| `type` | `"on"` sends CLASS1.ALARM, Alarm (type 2); `"off"` sends Alarm reset (type 13) |
+| `variable` | The `store` name of an item |
+| `op` | `">"` or `"<"` |
+| `value` | Limit, compared with the value after `factor` |
+| `one-shot` | `true`: send only the first time |
+| `alarm-byte`, `zone`, `subzone` | Event data, 0-255 each |
+
+An alarm is sent when its condition **becomes** true. It is sent again only
+after the condition has been false, unless `one-shot` is set. Use an `on`
+alarm and an `off` alarm with different limits to avoid repeated alarms when
+a reading moves around the limit:
+
+```json
+"alarms": [
+  {"type": "on",  "variable": "current_l1", "op": ">", "value": 20, "alarm-byte": 1, "zone": 0, "subzone": 0},
+  {"type": "off", "variable": "current_l1", "op": "<", "value": 18, "alarm-byte": 1, "zone": 0, "subzone": 0}
+]
+```
+
+## Default configuration
+
+The built in defaults send all 26 readings of a Swedish meter as class 1040
+(measurement as string) events. Sensor index and GUID LSB follow the order in
+the table.
+
+| Index | Token | Type | Factor | Unit sent | Store |
+| :---: | ----- | ---- | :----: | --------- | ----- |
+| 0 | 1-0:1.8.0 | 13 energy | 1 | 1 kWh | energy_out |
+| 1 | 1-0:2.8.0 | 13 energy | 1 | 1 kWh | energy_in |
+| 2 | 1-0:3.8.0 | 65 reactive energy | 1 | 0 kvarh | reactive_energy_out |
+| 3 | 1-0:4.8.0 | 65 reactive energy | 1 | 0 kvarh | reactive_energy_in |
+| 4 | 1-0:1.7.0 | 14 power | 1000 | 0 W | active_effect_out |
+| 5 | 1-0:2.7.0 | 14 power | 1000 | 0 W | active_effect_in |
+| 6 | 1-0:3.7.0 | 64 reactive power | 1 | 1 kvar | reactive_effect_out |
+| 7 | 1-0:4.7.0 | 64 reactive power | 1 | 1 kvar | reactive_effect_in |
+| 8-10 | 1-0:21/41/61.7.0 | 14 power | 1000 | 0 W | active_effect_out_l1..l3 |
+| 11-13 | 1-0:22/42/62.7.0 | 14 power | 1000 | 0 W | active_effect_in_l1..l3 |
+| 14-16 | 1-0:23/43/63.7.0 | 64 reactive power | 1 | 1 kvar | reactive_effect_out_l1..l3 |
+| 17-19 | 1-0:24/44/64.7.0 | 64 reactive power | 1 | 1 kvar | reactive_effect_in_l1..l3 |
+| 20-22 | 1-0:32/52/72.7.0 | 16 voltage | 1 | 0 V | voltage_l1..l3 |
+| 23-25 | 1-0:31/51/71.7.0 | 5 current | 1 | 0 A | current_l1..l3 |
+
+Store names are the driver's, so alarms written for the driver work.
+
+## Differences from the driver
+
+The configuration format is the same, but the node's defaults and behaviour
+differ where the driver's are wrong:
+
+- **Units.** The driver's sample configuration tags kW values multiplied by
+  1000 as unit 1 (horsepower), uses `"W"` where the meter writes `"kW"`, and
+  tags kvar values as var. The node's defaults send W (unit 0) and kvar
+  (unit 1). Unit names are matched without regard to case, so `"kVArh"`
+  matches the meter's `"kvarh"`.
+- **Types.** Export power (`2.7.0`, `22.7.0`, …) is sent as type 14 (power),
+  not 13 (energy).
+- **Alarms.** `">"` means *reading greater than value*. Alarms are sent when
+  the condition starts, not on every telegram, and `off` alarms send Alarm
+  reset.
+- **factor** can be any number (the driver ignores non-whole numbers).
+- **Class 10** events are sent (the driver builds but does not send them).
+- **alarm-byte**, **zone** and **subzone** must be 0-255. The driver's sample
+  file uses 1234 as a placeholder and is rejected until these are changed.
+
+## Troubleshooting
+
+| Symptom | Check |
+| ------- | ----- |
+| Telegrams stay at 0 | Is the HAN port activated by the grid company? Is the cable plugged in? Is `rx-gpio` right? |
+| Many CRC errors, no telegrams | The signal is probably inverted. Toggle `rx-invert` and save |
+| Occasional CRC errors | Cable length or noise. A few per day are harmless; bad telegrams are dropped |
+| Readings on the page but no events | Is a transport (MQTT, VSCP link, …) enabled? Is `event-interval` very large? |
+| "unit … not in units" in the log | Add the meter's unit to the item's `units` |

@@ -1,0 +1,65 @@
+# Getting started
+
+## What you need
+
+- A HAN port interface board (see [Hardware](hardware.md))
+- An RJ12 cable to the meter's HAN/P1 port
+- The HAN port enabled on the meter. In Sweden you usually ask the grid
+  company (for example through their web portal) to activate it.
+- A 2.4 GHz WiFi network
+
+## Build the firmware
+
+The firmware is in the `firmware` folder and is built with
+[ESP-IDF](https://docs.espressif.com/projects/esp-idf/) 6.
+
+```bash
+cd firmware
+idf.py set-target esp32c3
+idf.py build
+```
+
+Flash it and watch the log output:
+
+```bash
+idf.py -p /dev/ttyUSB0 flash monitor
+```
+
+Press `Ctrl-]` to leave the monitor.
+
+## Connect to WiFi
+
+On first start the node has no WiFi credentials and starts provisioning
+over Bluetooth LE (or a SoftAP, depending on the build configuration).
+Use Espressif's *ESP BLE Prov* app (Android or iOS) to give the node your
+network name and password. A QR code for the app is printed in the log.
+
+When the node has joined the network, its address is printed in the log:
+
+```
+Connected with IP Address:192.168.1.42
+```
+
+## Open the web interface
+
+Browse to the node's address, for example `http://192.168.1.42`. The default
+user name is `vscp` and the default password is `secret`.
+
+!> Change the password under **Configuration → Web interface** before you
+connect the node to a network others can use.
+
+## Connect the meter
+
+1. Plug the RJ12 cable into the meter's HAN port and into the board.
+2. Open **Configuration → HAN P1 Parser**. Within a few seconds
+   **Telegrams** should start counting and **Last telegram** should show
+   *now*.
+3. Open **Power Meter** from the main menu to see the readings.
+
+If no telegrams arrive, see [Troubleshooting](p1-parser.md#troubleshooting).
+
+## Send events to your system
+
+Measurement events are sent on every transport that is enabled. To get the
+readings in an MQTT broker, enable MQTT under **Configuration → MQTT** and set
+the broker address. See [VSCP events](vscp-events.md) for what is sent.
