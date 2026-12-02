@@ -27,6 +27,11 @@ FetchContent_Declare(
     vscp_firmware
     GIT_REPOSITORY https://github.com/grodansparadis/vscp-firmware.git
     GIT_TAG        ${VSCP_FIRMWARE_GIT_TAG}
+    # Fixes not yet in the pinned commit (skipped for a local checkout given
+    # with FETCHCONTENT_SOURCE_DIR_VSCP_FIRMWARE)
+    PATCH_COMMAND  ${CMAKE_COMMAND}
+                   -DPATCH_FILE=${CMAKE_CURRENT_SOURCE_DIR}/patches/vscp-firmware-parse-event.patch
+                   -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/apply-patch.cmake
     # Sources are compiled by the main component; don't add_subdirectory() it.
     SOURCE_SUBDIR  _no_cmake_
 )

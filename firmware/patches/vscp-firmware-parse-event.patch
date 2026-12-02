@@ -1,0 +1,252 @@
+Fixes for the event string parsers (vscp_fwhlp_parseStringToEvent and
+vscp_fwhlp_parseStringToEventEx), used by the VSCP link server, MQTT and UDP:
+
+- Date/time fields and the microsecond time stamp are decimal. strtol(..., 0)
+  read "08" and "09" as (invalid) octal and rejected the line.
+- A date may end with the UTC designator Z.
+- An event without data may end after the GUID, or with one trailing comma,
+  and gets no data byte. Bad data items are rejected.
+
+Same fixes as in vscp-firmware master (src/vscp-firmware-helper.c). Remove
+this patch when the pinned vscp-firmware commit contains them.
+
+--- a/common/vscp-firmware-helper.c	2026-12-02 16:57:48.084798187 +0100
++++ b/common/vscp-firmware-helper.c	2026-12-02 17:06:24.202930672 +0100
+@@ -2070,6 +2070,21 @@
+ }
+ 
+ ///////////////////////////////////////////////////////////////////////////////
++// vscp_fwhlp_is_line_end
++//
++// True if only blanks and line end characters are left
++//
++
++static int
++vscp_fwhlp_is_line_end(const char *p)
++{
++  while ((' ' == *p) || ('\t' == *p) || ('\r' == *p) || ('\n' == *p)) {
++    p++;
++  }
++  return ('\0' == *p);
++}
++
++///////////////////////////////////////////////////////////////////////////////
+ // vscp_fwhlp_parseStringToEvent
+ //
+ // head,class,type,obid,datetime,timestamp,GUID,data1,data2,data3....
+@@ -2156,7 +2171,7 @@
+     has_datetime = 1;
+ 
+     // year
+-    year = (int) strtol(p, &p, 0);
++    year = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if ('-' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2166,7 +2181,7 @@
+     }
+ 
+     // month
+-    month = (int) strtol(p, &p, 0);
++    month = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if ('-' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2176,7 +2191,7 @@
+     }
+ 
+     // day
+-    day = (int) strtol(p, &p, 0);
++    day = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if ('T' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2186,7 +2201,7 @@
+     }
+ 
+     // hour
+-    hour = (int) strtol(p, &p, 0);
++    hour = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if (':' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2196,7 +2211,7 @@
+     }
+ 
+     // minute
+-    minute = (int) strtol(p, &p, 0);
++    minute = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if (':' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2206,7 +2221,10 @@
+     }
+ 
+     // second
+-    second = (int) strtol(p, &p, 0);
++    second = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
++    if (('Z' == *p) || ('z' == *p)) {
++      p++; // Optional UTC designator (time is always UTC)
++    }
+     if (',' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2233,7 +2251,7 @@
+   else {
+     if (has_datetime) {
+       // Parse as 32-bit microsecond timestamp, then convert to nanoseconds
+-      microsecond       = (uint32_t) strtoul(p, &p, 0);
++      microsecond       = (uint32_t) strtoul(p, &p, 10);
+       pev->timestamp_ns = vscp_fwhlp_to_unix_ns(year, month, day, hour, minute, second, microsecond);
+     }
+     else {
+@@ -2259,17 +2277,33 @@
+     return VSCP_ERROR_PARAMETER;
+   }
+ 
+-  if (',' != *p) {
++  // Get data (if any). An event without data ends after the GUID; a single
++  // trailing comma is also accepted and adds no data byte.
++  pev->sizeData = 0;
++  if (',' == *p) {
++    p++; // point beyond comma
++  }
++  else if (!vscp_fwhlp_is_line_end(p)) {
+     return VSCP_ERROR_PARAMETER;
+   }
+-  p++; // point beyond comma
+-  pev->sizeData = 0;
+ 
+-  // Get data (if any )
+-  while ((p <= (buf + strlen(buf))) && (pev->sizeData < 512)) {
+-    wrkbuf[pev->sizeData] = (uint8_t) strtol(p, &p, 0);
+-    pev->sizeData++;
+-    p++; // point beyond comma
++  while (!vscp_fwhlp_is_line_end(p) && (pev->sizeData < 512)) {
++    char *end;
++    long val = strtol(p, &end, 0);
++    if (end == p) {
++      return VSCP_ERROR_PARAMETER; // Empty field or not a number
++    }
++    wrkbuf[pev->sizeData++] = (uint8_t) val;
++    p = end;
++    while ((' ' == *p) || ('\t' == *p)) {
++      p++;
++    }
++    if (',' == *p) {
++      p++; // point beyond comma
++    }
++    else if (!vscp_fwhlp_is_line_end(p)) {
++      return VSCP_ERROR_PARAMETER;
++    }
+   }
+ 
+   // Copy in data (if any)
+@@ -2369,7 +2403,7 @@
+     has_datetime = 1;
+ 
+     // year
+-    year = (int) strtol(p, &p, 0);
++    year = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if ('-' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2379,7 +2413,7 @@
+     }
+ 
+     // month
+-    month = (int) strtol(p, &p, 0);
++    month = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if ('-' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2389,7 +2423,7 @@
+     }
+ 
+     // day
+-    day = (int) strtol(p, &p, 0);
++    day = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if ('T' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2399,7 +2433,7 @@
+     }
+ 
+     // hour
+-    hour = (int) strtol(p, &p, 0);
++    hour = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if (':' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2409,7 +2443,7 @@
+     }
+ 
+     // minute
+-    minute = (int) strtol(p, &p, 0);
++    minute = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
+     if (':' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2419,7 +2453,10 @@
+     }
+ 
+     // second
+-    second = (int) strtol(p, &p, 0);
++    second = (int) strtol(p, &p, 10); // Decimal: "08" and "09" are not octal
++    if (('Z' == *p) || ('z' == *p)) {
++      p++; // Optional UTC designator (time is always UTC)
++    }
+     if (',' != *p) {
+       return VSCP_ERROR_PARAMETER;
+     }
+@@ -2446,7 +2483,7 @@
+   else {
+     if (has_datetime) {
+       // Parse as 32-bit microsecond timestamp, then convert to nanoseconds
+-      microsecond       = (uint32_t) strtoul(p, &p, 0);
++      microsecond       = (uint32_t) strtoul(p, &p, 10);
+       pex->timestamp_ns = vscp_fwhlp_to_unix_ns(year, month, day, hour, minute, second, microsecond);
+     }
+     else {
+@@ -2472,17 +2509,33 @@
+     return VSCP_ERROR_PARAMETER;
+   }
+ 
+-  if (',' != *p) {
++  // Get data (if any). An event without data ends after the GUID; a single
++  // trailing comma is also accepted and adds no data byte.
++  pex->sizeData = 0;
++  if (',' == *p) {
++    p++; // point beyond comma
++  }
++  else if (!vscp_fwhlp_is_line_end(p)) {
+     return VSCP_ERROR_PARAMETER;
+   }
+-  p++; // point beyond comma
+-  pex->sizeData = 0;
+ 
+-  // Get data (if any )
+-  while ((p <= (buf + strlen(buf))) && (pex->sizeData < 512)) {
+-    wrkbuf[pex->sizeData] = (uint8_t) strtol(p, &p, 0);
+-    pex->sizeData++;
+-    p++; // point beyond comma
++  while (!vscp_fwhlp_is_line_end(p) && (pex->sizeData < 512)) {
++    char *end;
++    long val = strtol(p, &end, 0);
++    if (end == p) {
++      return VSCP_ERROR_PARAMETER; // Empty field or not a number
++    }
++    wrkbuf[pex->sizeData++] = (uint8_t) val;
++    p = end;
++    while ((' ' == *p) || ('\t' == *p)) {
++      p++;
++    }
++    if (',' == *p) {
++      p++; // point beyond comma
++    }
++    else if (!vscp_fwhlp_is_line_end(p)) {
++      return VSCP_ERROR_PARAMETER;
++    }
+   }
+ 
+   // Copy in data (if any)
