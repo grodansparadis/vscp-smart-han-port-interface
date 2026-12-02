@@ -1,0 +1,33 @@
+# Web interface
+
+The node has a built in web server on port 80. Open the node's address in a
+browser. The default user name is `vscp` and the default password `secret`.
+
+## Main menu
+
+| Button | Page | What it does |
+| ------ | ---- | ------------ |
+| Power Meter | `/power` | Live readings and energy history. See [Power meter page](power-meter.md) |
+| Configuration | `/config` | All settings, see below |
+| Node Information | `/info` | System, application, event and connection information |
+| Live Logs | `/logs` | The node's log output, updated live |
+| Firmware Upgrade | `/upgrade` | Upgrade from a URL or upload a firmware file |
+| Restart | `/reset` | Restart the node |
+
+## Configuration
+
+| Page | Settings |
+| ---- | -------- |
+| Module | Node name, zone, subzone, security key, encryption level |
+| HAN P1 Parser | Meter input, events and alarms. See [HAN P1 parser](p1-parser.md) |
+| WiFi | Primary and secondary network, static IP |
+| Web interface | Port, user name and password |
+| VSCP Link Srv | VSCP link protocol server (TCP, port 9598) |
+| VSCP Link Client | Connect to a remote VSCP server and send it the events. See [VSCP link client](link-client.md) |
+| MQTT | Broker, topics, format, TLS |
+| Multicast | VSCP multicast (port 9598), heartbeat |
+| UDP | VSCP UDP (port 33333) |
+| Websockets | VSCP websocket ws1/ws2 |
+| Logging | Log level and where logs are sent |
+| Backup / Restore | Save or load all settings as a JSON file |
+| Set factory defaults | Erase all settings |

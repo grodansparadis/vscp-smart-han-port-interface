@@ -1,0 +1,519 @@
+<!--
+  Body of the /power page. Served by websrv.c between WEBPAGE_START_TEMPLATE
+  and WEBPAGE_END_TEMPLATE, so no <html>/<head> here.
+  Data: GET /power.json (see powerdata.h). Polled once a second.
+  The order of values in "v" is the power_channel_t order in powerdata.h.
+-->
+<style>
+.pw-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.pw-status{margin:0;padding:6px 12px;border-radius:999px;font-size:.85rem;background:rgba(255,255,255,.06);color:#9eb4b8}
+.pw-status[data-state=ok]{background:rgba(99,191,130,.16);color:#8fe0aa}
+.pw-status[data-state=stale]{background:rgba(232,191,99,.16);color:#f7c66b}
+.pw-status[data-state=err]{background:rgba(217,106,96,.18);color:#f2a39b}
+.pw-meter{margin:0;font-size:.85rem;color:#9eb4b8}
+.pw-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:0 0 16px}
+.pw-tile{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(144,210,220,.12)}
+.pw-tile>span{display:block;font-size:.8rem;color:#9eb4b8}
+.pw-tile b{display:block;margin-top:4px;font-size:1.5rem;font-variant-numeric:tabular-nums;color:#edf6f7}
+.pw-tile small{display:inline;margin:0;font-size:.85rem;color:#9eb4b8;font-weight:400}
+.pw-note{margin:0 0 8px;font-size:.82rem;color:#9eb4b8}
+.pw-plot{position:relative;height:200px}
+.pw-plot canvas{display:block;width:100%;height:100%}
+.pw-plot .pw-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;font-size:.9rem;color:#9eb4b8;text-align:center;padding:0 12px}
+.pw-plot .pw-empty[hidden]{display:none}
+.pw-tile .pw-sub{display:block;margin-top:2px;font-size:.8rem;font-weight:400;color:#f0a070}
+.pw-sub[hidden],.pw-legend[hidden],.pw-yt [hidden]{display:none}
+.pw-legend{display:flex;gap:14px;margin:0 0 6px;font-size:.8rem;color:#9eb4b8}
+.pw-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.pw-readout{min-height:1.2em;margin:6px 0 0;font-size:.82rem;color:#c8dadd;font-variant-numeric:tabular-nums}
+.pw-view{display:flex;gap:8px;margin:0 0 16px}
+.pw-view label{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;padding:10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(144,210,220,.12);cursor:pointer;font-weight:700}
+.pw-view input{width:auto;margin:0 6px 0 0}
+.pw-view label:has(input:checked){background:rgba(60,191,158,.18);border-color:#3cbf9e}
+.pw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.pw-grid fieldset{margin:0}
+.pw-grid .pw-plot{height:160px;margin-top:14px}
+.pw-grid[data-view=gauges] .pw-plot{display:none}
+.pw-grid[data-view=charts] .pw-gauge{display:none}
+.pw-read{display:grid;gap:8px;margin:0}
+.pw-row{display:grid;grid-template-columns:5.5em 1fr;align-items:baseline;gap:2px 10px}
+.pw-row dt{display:flex;align-items:center;gap:6px;font-size:.85rem;color:#9eb4b8}
+.pw-row dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.pw-row dd small{display:inline;margin:0;font-weight:400;color:#9eb4b8}
+.pw-mark{display:inline-block;width:14px;height:3px;border-radius:2px}
+.pw-gauge{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.pw-gauge meter{flex:1;height:10px}
+.pw-gauge span{font-size:.72rem;color:#7f979c;white-space:nowrap}
+.pw-years{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pw-years button{width:auto;min-height:0;margin:0;padding:6px 14px;border-radius:999px;font-size:.85rem;background:rgba(255,255,255,.06);color:#edf6f7;border:1px solid rgba(144,210,220,.12)}
+.pw-years button[aria-pressed=true]{background:rgba(60,191,158,.18);border-color:#3cbf9e}
+.pw-yt{margin:12px 0 0;font-size:.85rem;font-variant-numeric:tabular-nums}
+.pw-yt th,.pw-yt td{padding:6px 8px;text-align:right;border-bottom:1px solid rgba(255,255,255,.06)}
+.pw-yt th:first-child,.pw-yt td:first-child{text-align:left}
+.pw-yt th{color:#9eb4b8;font-weight:400}
+.pw-yt tr[data-sel] td{color:#8fe0aa;font-weight:700}
+.pw-yt tbody tr{cursor:pointer}
+@media (max-width:720px){.pw-yt,.pw-yt tbody{display:table;width:100%}.pw-yt tr{display:table-row}.pw-yt td,.pw-yt th{display:table-cell;width:auto}}
+.pw-about{margin-top:16px;font-size:.85rem;color:#9eb4b8}
+.pw-about summary{cursor:pointer;color:#f7c66b;font-weight:700}
+@media (max-width:720px){.pw-grid{grid-template-columns:1fr}.pw-tiles{grid-template-columns:repeat(2,1fr)}}
+</style>
+
+<div class="pw-top">
+  <p class="pw-meter" id="pw-meter">Meter: —</p>
+  <p class="pw-status" id="pw-status" role="status" data-state="wait">Waiting for meter data…</p>
+</div>
+
+<div class="pw-tiles">
+  <div class="pw-tile"><span>Power import</span><b><span id="pw-t-imp">—</span> <small>kW</small></b></div>
+  <div class="pw-tile"><span>Power export</span><b><span id="pw-t-exp">—</span> <small>kW</small></b></div>
+  <div class="pw-tile"><span>This hour</span><b><span id="pw-t-hour">—</span> <small>kWh</small></b><span class="pw-sub" id="pw-t-hour-x" hidden></span></div>
+  <div class="pw-tile"><span>This month</span><b><span id="pw-t-month">—</span> <small>kWh</small></b><span class="pw-sub" id="pw-t-month-x" hidden></span></div>
+  <div class="pw-tile"><span>This year</span><b><span id="pw-t-year">—</span> <small>kWh</small></b><span class="pw-sub" id="pw-t-year-x" hidden></span></div>
+  <div class="pw-tile"><span>Energy import total</span><b><span id="pw-t-tot">—</span> <small>kWh</small></b><span class="pw-sub" id="pw-t-tot-x" hidden></span></div>
+</div>
+
+<fieldset>
+  <legend>Energy per hour (kWh)</legend>
+  <p class="pw-note">Grid energy · Last 24 hours · Local time · Lighter bars show partial hours · <span id="pw-hourly-src">History from this node</span></p>
+  <p class="pw-legend" hidden><span><i style="background:#3cbf9e"></i>Import</span><span><i style="background:#f0a070"></i>Export</span></p>
+  <div class="pw-plot">
+    <canvas id="pw-hourly" role="img" aria-label="Grid energy imported and exported in kWh per hour over the last 24 hours"></canvas>
+    <p class="pw-empty" id="pw-hourly-empty">Waiting for two energy meter readings…</p>
+  </div>
+  <p class="pw-readout" id="pw-hourly-readout"></p>
+</fieldset>
+
+<fieldset>
+  <legend>Energy per month (kWh)</legend>
+  <div class="pw-years" id="pw-years" aria-label="Year"></div>
+  <p class="pw-note" id="pw-year-sum">Grid energy · Local time · Lighter bars show partial or ongoing months.</p>
+  <p class="pw-legend" hidden><span><i style="background:#3cbf9e"></i>Import</span><span><i style="background:#f0a070"></i>Export</span></p>
+  <div class="pw-plot">
+    <canvas id="pw-monthly" role="img" aria-label="Grid energy imported and exported in kWh per month for the selected year"></canvas>
+    <p class="pw-empty" id="pw-monthly-empty">Waiting for the node clock and meter readings…</p>
+  </div>
+  <p class="pw-readout" id="pw-monthly-readout"></p>
+  <table class="pw-yt" id="pw-yt" hidden>
+    <thead><tr><th scope="col">Year</th><th scope="col">Import kWh</th><th scope="col" class="pw-xcol" hidden>Export kWh</th><th scope="col" class="pw-xcol" hidden>Net kWh</th><th scope="col">Months with data</th></tr></thead>
+    <tbody></tbody>
+  </table>
+</fieldset>
+
+<div class="pw-view" role="radiogroup" aria-label="Reading view">
+  <label><input type="radio" name="pw-view" value="gauges" checked>Gauges</label>
+  <label><input type="radio" name="pw-view" value="charts">Charts</label>
+</div>
+
+<div class="pw-grid" id="pw-grid" data-view="gauges"></div>
+
+<details class="pw-about">
+  <summary>About this page</summary>
+  <p>Readings come from the meter's HAN port, about once every ten seconds or once a second
+    depending on the meter. The page polls <a href="/power.json">/power.json</a> once a second.
+    Charts show the last five minutes. Gauge scales expand when a reading exceeds the displayed range.
+    The hourly chart uses changes in the cumulative active import and export registers.
+    Export bars appear once the meter has reported exported energy. The node keeps the
+    last 24 hours (<a href="/power-hourly.json">/power-hourly.json</a>) once its clock is set from
+    the network; history is lost when the node restarts. If the node clock is not set, history
+    builds in the browser while the page is open. Monthly and yearly totals
+    (<a href="/power-months.json">/power-months.json</a>) are stored on the node and survive
+    restarts; up to ten years are kept. They use the meter's own register, so energy used while
+    the node was off is still counted in the month it was off, as long as the node was running at
+    the start and end of that month. Months the node did not fully see are marked partial. Intervals that cross an hour boundary are split by elapsed time.
+    Long gaps and counter resets leave partial or empty hours.</p>
+</details>
+
+<script>
+(function () {
+  'use strict';
+  var HISTORY_MS = 5 * 60 * 1000, HOUR_MS = 3600 * 1000, GAP_MS = 30000, POLL_MS = 1000, STALE_MS = 30000;
+  var COLORS = ['#6fcfbe', '#8fb8ff', '#f0a070'];
+  var DASHES = [[], [7, 4], [2, 3]];
+  var PH = ['L1', 'L2', 'L3'], DIR = ['Import', 'Export'];
+  var CEIL = { kW: 20, kVAr: 10, A: 32, V: 260, kWh: 1, kVArh: 1 };
+  var HOURLY_POLL_MS = 20000;
+  var CH_EXPORT_KWH = 1, CH_IMPORT_KWH = 0, CH_IMPORT_KW = 4, CH_EXPORT_KW = 5;
+
+  /* [title, unit, channels (index in json "v"), labels, decimals] */
+  var GROUPS = [
+    ['Active power', 'kW', [4, 5], DIR, 3],
+    ['Reactive power', 'kVAr', [6, 7], DIR, 3],
+    ['Active power import by phase', 'kW', [8, 9, 10], PH, 3],
+    ['Active power export by phase', 'kW', [11, 12, 13], PH, 3],
+    ['Reactive power import by phase', 'kVAr', [14, 15, 16], PH, 3],
+    ['Reactive power export by phase', 'kVAr', [17, 18, 19], PH, 3],
+    ['Current by phase', 'A', [23, 24, 25], PH, 2],
+    ['Voltage by phase', 'V', [20, 21, 22], PH, 1],
+    ['Cumulative active energy', 'kWh', [0, 1], DIR, 3],
+    ['Cumulative reactive energy', 'kVArh', [2, 3], DIR, 3]
+  ];
+
+  function $(id) { return document.getElementById(id); }
+  function fmt(v, d) { return v == null ? '—' : v.toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function hhmm(t) { return new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false }); }
+
+  /* ---------- build cards ---------- */
+  var grid = $('pw-grid'), cards = [];
+  GROUPS.forEach(function (g) {
+    var fs = el('fieldset'), lg = el('legend', null, g[0] + ' (' + g[1] + ')'), dl = el('dl', 'pw-read');
+    var plot = el('div', 'pw-plot'), cv = el('canvas'), empty = el('p', 'pw-empty', 'Waiting for readings…');
+    cv.setAttribute('role', 'img');
+    cv.setAttribute('aria-label', g[0] + ' in ' + g[1] + ' over the last 5 minutes');
+    var series = g[2].map(function (ch, i) {
+      var row = el('div', 'pw-row'), dt = el('dt'), mark = el('span', 'pw-mark'), dd = el('dd');
+      var val = el('span', null, '—'), gauge = el('div', 'pw-gauge'), m = el('meter'), sc = el('span');
+      mark.style.background = COLORS[i];
+      if (DASHES[i].length) mark.style.background = 'repeating-linear-gradient(90deg,' + COLORS[i] + ' 0 ' + DASHES[i][0] + 'px,transparent ' + DASHES[i][0] + 'px ' + (DASHES[i][0] + DASHES[i][1]) + 'px)';
+      dt.appendChild(mark); dt.appendChild(document.createTextNode(g[3][i]));
+      dd.appendChild(val); dd.appendChild(document.createTextNode(' ')); dd.appendChild(el('small', null, g[1]));
+      var ceil = (g[3] === PH && (g[1] === 'kW' || g[1] === 'kVAr')) ? CEIL[g[1]] / 2 : CEIL[g[1]];
+      if (g[1] === 'kWh' || g[1] === 'kVArh') { gauge = null; } else {
+        m.min = 0; m.max = ceil; m.value = 0; m.setAttribute('aria-label', g[0] + ' · ' + g[3][i]);
+        sc.textContent = '0 – ' + ceil;
+        gauge.appendChild(m); gauge.appendChild(sc);
+      }
+      row.appendChild(dt); row.appendChild(dd); if (gauge) row.appendChild(gauge);
+      dl.appendChild(row);
+      return { ch: ch, val: val, meter: gauge ? m : null, scale: sc, ceil: ceil, color: COLORS[i], dash: DASHES[i], data: [] };
+    });
+    plot.appendChild(cv); plot.appendChild(empty);
+    fs.appendChild(lg); fs.appendChild(dl); fs.appendChild(plot);
+    grid.appendChild(fs);
+    cards.push({ group: g, series: series, canvas: cv, empty: empty });
+  });
+
+  /* ---------- canvas helpers ---------- */
+  function prep(cv) {
+    var r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    var w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+    if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    c.font = '11px Trebuchet MS,Verdana,sans-serif';
+    return { c: c, w: w, h: h };
+  }
+  function niceTicks(lo, hi, n) {
+    if (lo === hi) { lo -= 1; hi += 1; }
+    var raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+    var a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
+    for (var v = a; v <= b + step / 2; v += step) t.push(+v.toFixed(10));
+    return { lo: a, hi: b, ticks: t };
+  }
+  function yAxis(c, w, top, bot, left, sc) {
+    c.strokeStyle = 'rgba(255,255,255,.08)'; c.fillStyle = '#7f979c'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.lineWidth = 1;
+    sc.ticks.forEach(function (v) {
+      var y = bot - (v - sc.lo) / (sc.hi - sc.lo) * (bot - top);
+      c.beginPath(); c.moveTo(left, Math.round(y) + .5); c.lineTo(w, Math.round(y) + .5); c.stroke();
+      c.fillText(v.toLocaleString(), left - 6, y);
+    });
+  }
+
+  function drawLines(card, now) {
+    var p = prep(card.canvas), c = p.c, t0 = now - HISTORY_MS, lo = Infinity, hi = -Infinity;
+    card.series.forEach(function (s) { s.data.forEach(function (d) { if (d.v < lo) lo = d.v; if (d.v > hi) hi = d.v; }); });
+    var has = lo !== Infinity;
+    card.empty.hidden = has;
+    if (!has) return;
+    var u = card.group[1];
+    if (u !== 'V' && u !== 'kWh' && u !== 'kVArh') { lo = Math.min(0, lo); hi = Math.max(0, hi); }
+    var sc = niceTicks(lo, hi, 4), left = 44, top = 8, bot = p.h - 20;
+    yAxis(c, p.w, top, bot, left, sc);
+    c.fillStyle = '#7f979c'; c.textBaseline = 'alphabetic';
+    c.textAlign = 'left'; c.fillText(hhmm(t0), left, p.h - 4);
+    c.textAlign = 'right'; c.fillText(hhmm(now), p.w - 2, p.h - 4);
+    function X(t) { return left + (t - t0) / HISTORY_MS * (p.w - left - 2); }
+    function Y(v) { return bot - (v - sc.lo) / (sc.hi - sc.lo) * (bot - top); }
+    card.series.forEach(function (s) {
+      c.strokeStyle = s.color; c.lineWidth = 2; c.setLineDash(s.dash); c.beginPath();
+      var prev = null;
+      s.data.forEach(function (d) {
+        if (!prev || d.t - prev.t > GAP_MS) c.moveTo(X(d.t), Y(d.v)); else c.lineTo(X(d.t), Y(d.v));
+        prev = d;
+      });
+      c.stroke(); c.setLineDash([]);
+    });
+  }
+
+  /* ---------- shared: grouped energy bars ---------- */
+  var IMP = 0, EXP = 1;
+  var BAR = [['#3cbf9e', 'rgba(60,191,158,.45)'], ['#f0a070', 'rgba(240,160,112,.45)']];
+  var exportSeen = false; /* show export once the meter has reported any */
+  function noteExport(v) {
+    if (exportSeen || !(v > 0.0005)) return;
+    exportSeen = true;
+    Array.prototype.forEach.call(document.querySelectorAll('.pw-legend,.pw-sub,.pw-xcol'), function (e) { e.hidden = false; });
+  }
+  function setSub(id, v, d) { $(id).textContent = 'Export ' + (v == null ? '—' : fmt(v, d)) + ' kWh'; }
+  /* items: [{ label, v: [imp, exp] (null = no data), light: [bool, bool] }] */
+  function drawBars(cv, items, opt) {
+    var p = prep(cv), c = p.c, max = 0, dirs = exportSeen ? [IMP, EXP] : [IMP], geo = [];
+    items.forEach(function (it) { dirs.forEach(function (d) { if (it.v[d] > max) max = it.v[d]; }); });
+    var sc = niceTicks(0, max || opt.min, 4), left = 48, top = opt.values ? 16 : 8, bot = p.h - 20;
+    var bw = (p.w - left - 2) / items.length, gw = bw * .76 / dirs.length;
+    yAxis(c, p.w, top, bot, left, sc);
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    items.forEach(function (it, i) {
+      var x = left + i * bw;
+      dirs.forEach(function (d, k) {
+        if (it.v[d] == null) return;
+        var hgt = it.v[d] / sc.hi * (bot - top), bx = x + bw * .12 + k * gw;
+        c.fillStyle = BAR[d][it.light[d] ? 1 : 0];
+        c.fillRect(bx, bot - hgt, gw - (dirs.length > 1 ? 1 : 0), hgt);
+        if (opt.values && gw >= 34) { c.fillStyle = '#c8dadd'; c.fillText(fmt(it.v[d], 0), bx + gw / 2, bot - hgt - 4); }
+      });
+      if (it.label) { c.fillStyle = '#7f979c'; c.fillText(it.label, x + bw / 2, p.h - 4); }
+      geo.push({ x0: x, x1: x + bw, it: it });
+    });
+    return geo;
+  }
+  function hover(cv, out, get) {
+    cv.addEventListener('mousemove', function (ev) {
+      var r = this.getBoundingClientRect(), x = ev.clientX - r.left, txt = '';
+      get().forEach(function (g) { if (x >= g.x0 && x < g.x1) txt = g.it.text(); });
+      $(out).textContent = txt;
+    });
+    cv.addEventListener('mouseleave', function () { $(out).textContent = ''; });
+  }
+  function both(it, d, tag) {
+    var s = fmt(it.v[IMP], d) + ' kWh' + (it.light[IMP] && it.v[IMP] != null ? tag : '');
+    if (!exportSeen) return s;
+    return 'import ' + s + ' · export ' + (it.v[EXP] == null ? 'no data' : fmt(it.v[EXP], d) + ' kWh' + (it.light[EXP] ? tag : ''));
+  }
+
+  /* ---------- hourly energy ---------- */
+  /* hours[start] = { e: [imp, exp], d: [ms covered imp, ms covered exp] } */
+  var hours = {}, prevE = [null, null], hourBars = [];
+  /* Whole epoch hours, same as the node (local hours in whole-hour time zones) */
+  function hourStart(t) { return Math.floor(t / HOUR_MS) * HOUR_MS; }
+  /* deviceHourly: node keeps the history; otherwise build it here. clockSkew = node time - browser time */
+  var deviceHourly = false, clockSkew = 0;
+  function pollHourly() {
+    fetch('/power-hourly.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (js) {
+        if (!js.synced || !js.hours) throw new Error('node clock not set');
+        var h = {};
+        js.hours.forEach(function (x) { h[x[0]] = { e: [x[1], x[3]], d: [x[2], x[4]] }; noteExport(x[3]); });
+        hours = h; deviceHourly = true; clockSkew = js.now - Date.now();
+        $('pw-hourly-src').textContent = 'History from this node';
+        drawHourly(Date.now());
+      })
+      .catch(function () {
+        if (deviceHourly) return; /* keep last device data, retry later */
+        $('pw-hourly-src').textContent = 'History builds while this page is open';
+      })
+      .then(function () { setTimeout(pollHourly, HOURLY_POLL_MS); });
+  }
+  function recordEnergy(dir, t, v) {
+    var prev = prevE[dir];
+    if (prev && t <= prev.t) return;
+    prevE[dir] = { t: t, v: v };
+    if (!prev || v < prev.v || t - prev.t > HISTORY_MS) return;
+    var span = t - prev.t, e = v - prev.v;
+    for (var s = prev.t; s < t;) {
+      var h = hourStart(s), end = Math.min(h + HOUR_MS, t), dur = end - s;
+      var b = hours[h] || (hours[h] = { e: [0, 0], d: [0, 0] });
+      b.e[dir] += e * dur / span; b.d[dir] += dur; s = end;
+    }
+    if (dir === EXP) noteExport(e);
+  }
+  function drawHourly(now) {
+    if (deviceHourly) now += clockSkew;
+    var cur = hourStart(now), first = cur - 23 * HOUR_MS, k, items = [], any = false;
+    for (k in hours) if (+k < first) delete hours[k];
+    for (var i = 0; i < 24; i++) {
+      var t = first + i * HOUR_MS, b = hours[t];
+      if (b) any = true;
+      items.push(hourItem(t, b, i));
+    }
+    var hb = hours[cur];
+    $('pw-t-hour').textContent = hb && hb.d[IMP] ? fmt(hb.e[IMP], 3) : '—';
+    setSub('pw-t-hour-x', hb && hb.d[EXP] ? hb.e[EXP] : null, 3);
+    $('pw-hourly-empty').hidden = any;
+    hourBars = any ? drawBars($('pw-hourly'), items, { min: 0.1 }) : (prep($('pw-hourly')), []);
+  }
+  function hourItem(t, b, i) {
+    var it = {
+      label: i % 3 === 0 ? hhmm(t) : '',
+      v: [b && b.d[IMP] ? b.e[IMP] : null, b && b.d[EXP] ? b.e[EXP] : null],
+      light: [!!b && b.d[IMP] < HOUR_MS - 1000, !!b && b.d[EXP] < HOUR_MS - 1000]
+    };
+    it.text = function () {
+      return hhmm(t) + '–' + hhmm(t + HOUR_MS) + ': ' + (b ? both(it, 3, ' (partial hour)') : 'no data');
+    };
+    return it;
+  }
+  hover($('pw-hourly'), 'pw-hourly-readout', function () { return hourBars; });
+
+  /* ---------- monthly / yearly ---------- */
+  var MONTHS_POLL_MS = 60000;
+  /* monthData['y-m'] = { e: [imp, exp] (null = no data), p: [partial imp, partial exp] } */
+  var monthData = {}, yearList = [], selYear = null, curY = 0, curM = 0, monthBars = [];
+  function monthName(m) { return new Date(2000, m - 1, 1).toLocaleString(undefined, { month: 'short' }); }
+  function yearTotal(y, dir) {
+    var sum = 0, n = 0, partial = false, last = (y === curY) ? curM : 12;
+    for (var m = 1; m <= last; m++) {
+      var d = monthData[y + '-' + m];
+      if (d && d.e[dir] != null) { sum += d.e[dir]; n++; if (d.p[dir]) partial = true; } else partial = true;
+    }
+    return { e: n ? sum : null, n: n, of: last, partial: partial };
+  }
+  function star(t) { return t.e == null ? '—' : fmt(t.e, 1) + (t.partial ? ' *' : ''); }
+  function selectYear(y) { selYear = y; renderYears(); drawMonthly(); }
+  function renderYears() {
+    var box = $('pw-years'), tb = $('pw-yt').tBodies[0];
+    box.textContent = ''; tb.textContent = '';
+    yearList.forEach(function (y) {
+      var b = el('button', null, String(y));
+      b.type = 'button'; b.setAttribute('aria-pressed', y === selYear ? 'true' : 'false');
+      b.onclick = function () { selectYear(y); };
+      box.appendChild(b);
+    });
+    yearList.slice().reverse().forEach(function (y) {
+      var ti = yearTotal(y, IMP), tx = yearTotal(y, EXP), tr = el('tr');
+      if (y === selYear) tr.setAttribute('data-sel', '');
+      tr.appendChild(el('td', null, String(y) + (y === curY ? ' (so far)' : '')));
+      tr.appendChild(el('td', null, star(ti)));
+      var cx = el('td', 'pw-xcol', star(tx)), cn = el('td', 'pw-xcol', fmt(ti.e == null ? null : ti.e - (tx.e || 0), 1));
+      cx.hidden = cn.hidden = !exportSeen;
+      tr.appendChild(cx); tr.appendChild(cn);
+      tr.appendChild(el('td', null, Math.max(ti.n, tx.n) + ' of ' + ti.of));
+      tr.onclick = function () { selectYear(y); };
+      tb.appendChild(tr);
+    });
+    $('pw-yt').hidden = !yearList.length;
+    if (selYear != null) {
+      var ti = yearTotal(selYear, IMP), tx = yearTotal(selYear, EXP);
+      var txt = selYear + (selYear === curY ? ' so far: ' : ' total: ') + (exportSeen ? 'import ' : '') + star(ti) + ' kWh';
+      if (exportSeen) txt += ' · export ' + star(tx) + ' kWh · net ' + fmt(ti.e == null ? null : ti.e - (tx.e || 0), 1) + ' kWh';
+      if (ti.partial || (exportSeen && tx.partial)) txt += ' · * incomplete: months missing or partial';
+      $('pw-year-sum').textContent = txt + ' · Lighter bars show partial or ongoing months.';
+    }
+  }
+  function drawMonthly() {
+    var items = [], any = false;
+    for (var m = 1; m <= 12; m++) {
+      var d = selYear != null ? monthData[selYear + '-' + m] : null;
+      if (d) any = true;
+      items.push(monthItem(m, d));
+    }
+    $('pw-monthly-empty').hidden = any;
+    monthBars = any ? drawBars($('pw-monthly'), items, { min: 1, values: true }) : (prep($('pw-monthly')), []);
+  }
+  function monthItem(m, d) {
+    var ongoing = selYear === curY && m === curM;
+    var it = {
+      label: monthName(m),
+      v: d ? d.e : [null, null],
+      light: d ? [d.p[IMP] || ongoing, d.p[EXP] || ongoing] : [false, false]
+    };
+    it.text = function () {
+      return monthName(m) + ' ' + selYear + ': ' + (d ? both(it, 1, ongoing ? ' so far' : ' (partial month)') : 'no data');
+    };
+    return it;
+  }
+  hover($('pw-monthly'), 'pw-monthly-readout', function () { return monthBars; });
+
+  function pollMonths() {
+    fetch('/power-months.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (js) {
+        if (!js.synced) { $('pw-monthly-empty').textContent = 'Waiting for the node clock to be set from the network…'; return; }
+        $('pw-monthly-empty').textContent = 'No monthly data yet. It starts with the first meter reading.';
+        curY = js.y; curM = js.m; monthData = {};
+        var ys = {};
+        js.months.forEach(function (x) {
+          monthData[x[0] + '-' + x[1]] = { e: [x[2], x[4]], p: [!!x[3], !!x[5]] };
+          ys[x[0]] = 1; noteExport(x[4]);
+        });
+        ys[curY] = 1;
+        yearList = Object.keys(ys).map(Number).sort();
+        if (selYear == null || yearList.indexOf(selYear) < 0) selYear = curY;
+        var cm = monthData[curY + '-' + curM];
+        $('pw-t-month').textContent = cm ? fmt(cm.e[IMP], 1) : '—';
+        setSub('pw-t-month-x', cm ? cm.e[EXP] : null, 1);
+        $('pw-t-year').textContent = fmt(yearTotal(curY, IMP).e, 1);
+        setSub('pw-t-year-x', yearTotal(curY, EXP).e, 1);
+        renderYears(); drawMonthly();
+      })
+      .catch(function () { /* keep what we have, retry later */ })
+      .then(function () { setTimeout(pollMonths, MONTHS_POLL_MS); });
+  }
+
+  /* ---------- gauges ---------- */
+  function setGauge(s, v) {
+    if (!s.meter) return;
+    var mag = Math.abs(v);
+    if (v > s.meter.max || v < s.meter.min) {
+      var c = s.ceil * Math.pow(2, Math.ceil(Math.log2(Math.max(1, mag / s.ceil))));
+      if (v < 0) s.meter.min = -c; else s.meter.max = c;
+      s.scale.textContent = s.meter.min + ' – ' + s.meter.max;
+    }
+    s.meter.value = v;
+  }
+
+  /* ---------- view toggle ---------- */
+  var view = 'gauges';
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=pw-view]'), function (r) {
+    r.addEventListener('change', function () { view = grid.dataset.view = this.value; redraw(); });
+  });
+
+  function redraw() {
+    var now = Date.now(), cut = now - HISTORY_MS;
+    cards.forEach(function (card) {
+      card.series.forEach(function (s) { while (s.data.length && s.data[0].t < cut) s.data.shift(); });
+      if (view === 'charts') drawLines(card, now);
+    });
+    drawHourly(now);
+    drawMonthly();
+  }
+  window.addEventListener('resize', redraw);
+
+  /* ---------- polling ---------- */
+  var lastSeq = -1, status = $('pw-status');
+  function setStatus(state, text) { status.dataset.state = state; status.textContent = text; }
+
+  function handle(js) {
+    if (js.meter) $('pw-meter').textContent = 'Meter: ' + js.meter;
+    if (!js.ok || !js.v) { setStatus('wait', 'Waiting for meter data…'); return; }
+    if (js.age > STALE_MS) setStatus('stale', 'No new data for ' + Math.round(js.age / 1000) + ' s');
+    else setStatus('ok', 'Live · updated ' + new Date(Date.now() - js.age).toLocaleTimeString());
+    if (js.seq === lastSeq) return;
+    lastSeq = js.seq;
+    var t = Date.now() - Math.max(0, js.age);
+    cards.forEach(function (card) {
+      card.series.forEach(function (s) {
+        var v = js.v[s.ch];
+        s.val.textContent = fmt(v, card.group[4]);
+        if (v == null) return;
+        s.data.push({ t: t, v: v });
+        setGauge(s, v);
+      });
+    });
+    $('pw-t-imp').textContent = fmt(js.v[CH_IMPORT_KW], 3);
+    $('pw-t-exp').textContent = fmt(js.v[CH_EXPORT_KW], 3);
+    $('pw-t-tot').textContent = fmt(js.v[CH_IMPORT_KWH], 1);
+    setSub('pw-t-tot-x', js.v[CH_EXPORT_KWH], 1);
+    noteExport(js.v[CH_EXPORT_KW]);
+    if (!deviceHourly) {
+      if (js.v[CH_IMPORT_KWH] != null) recordEnergy(IMP, t, js.v[CH_IMPORT_KWH]);
+      if (js.v[CH_EXPORT_KWH] != null) recordEnergy(EXP, t, js.v[CH_EXPORT_KWH]);
+    }
+  }
+
+  function poll() {
+    fetch('/power.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(handle)
+      .catch(function (e) { setStatus('err', 'Connection problem: ' + e.message); })
+      .then(function () { setTimeout(poll, POLL_MS); });
+  }
+  poll();
+  pollHourly();
+  pollMonths();
+  setInterval(redraw, 1000);
+  redraw();
+})();
+</script>

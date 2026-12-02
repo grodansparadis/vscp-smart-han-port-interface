@@ -16,11 +16,19 @@ idf_component_register(SRCS "vscp-ws2.c" "main.c"
                             "callbacks-ws2.c"
                             "vscp-binary.c"
                             "callbacks-binary.c"
+                            "powerdata.c"
+                            "energyhist.c"
+                            "p1parser.c"
+                            "han.c"
+                            "linkclient.c"
                             "${VSCP_FIRMWARE_DIR}/common/vscp-link-protocol.c"
                             "${VSCP_FIRMWARE_DIR}/common/vscp-firmware-helper.c"
                             "${VSCP_FIRMWARE_DIR}/common/vscp-crc.c"
                             "${VSCP_FIRMWARE_DIR}/common/vscp-aes.c"
 
+                    EMBED_TXTFILES "web/power-body.html"
+                                   "web/p1-default.json"
+                                   "web/p1-body.html"
                     INCLUDE_DIRS "." 
                                   "${VSCP_FIRMWARE_DIR}/common/"
                     REQUIRES mbedtls
@@ -37,4 +45,5 @@ idf_component_register(SRCS "vscp-ws2.c" "main.c"
                              vfs
                              spiffs
                              mqtt
+                             esp_driver_uart
 )

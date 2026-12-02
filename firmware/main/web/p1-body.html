@@ -1,0 +1,155 @@
+<!--
+  Body of the /cfgp1 page (HAN/P1 parser configuration). Served by websrv.c
+  between WEBPAGE_START_TEMPLATE and WEBPAGE_CONFIG_END_TEMPLATE.
+  GET  /p1status.json   reader status and last telegram
+  GET  /p1config.json   active configuration
+  GET  /p1default.json  built in default configuration
+  POST /docfgp1         save configuration (JSON body)
+  POST /docfgp1reset    remove stored configuration (use default)
+-->
+<style>
+.p1-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 10px}
+.p1-stat{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(144,210,220,.12)}
+.p1-stat span{display:block;font-size:.78rem;color:#9eb4b8}
+.p1-stat b{display:block;margin-top:2px;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.p1-stat[data-bad] b{color:#f2a39b}
+.p1-line{margin:4px 0;font-size:.85rem;color:#9eb4b8}
+.p1-line b{color:#edf6f7;font-weight:400}
+.p1-tel{max-height:240px;overflow:auto;margin:8px 0 0;padding:8px;border-radius:8px;background:#101110;color:#8df186;font-size:.78rem;white-space:pre}
+#p1-json{min-height:420px;font-family:monospace;font-size:.78rem;white-space:pre;overflow-wrap:normal;overflow-x:auto}
+.p1-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.p1-msg{min-height:1.3em;margin:8px 0 0;font-size:.9rem}
+.p1-msg[data-kind=ok]{color:#8fe0aa}
+.p1-msg[data-kind=err]{color:#f2a39b}
+.p1-help{font-size:.85rem;color:#9eb4b8}
+.p1-help code{color:#edf6f7}
+.p1-help summary{cursor:pointer;color:#f7c66b;font-weight:700}
+.p1-help td{padding:4px 8px;font-size:.82rem}
+</style>
+
+<fieldset>
+  <legend>Meter</legend>
+  <div class="p1-stats">
+    <div class="p1-stat"><span>Telegrams</span><b id="p1-tel">—</b></div>
+    <div class="p1-stat" id="p1-age-box"><span>Last telegram</span><b id="p1-age">—</b></div>
+    <div class="p1-stat" id="p1-crc-box"><span>CRC errors</span><b id="p1-crc">—</b></div>
+    <div class="p1-stat"><span>Events sent</span><b id="p1-ev">—</b></div>
+  </div>
+  <p class="p1-line">Meter: <b id="p1-hdr">—</b></p>
+  <p class="p1-line">Input: <b id="p1-in">—</b> · Configuration: <b id="p1-src">—</b></p>
+  <p class="p1-line" id="p1-err-line" hidden>Last problem: <b id="p1-err"></b></p>
+  <details>
+    <summary class="p1-line">Last telegram</summary>
+    <pre class="p1-tel" id="p1-telegram">No telegram received yet.</pre>
+  </details>
+</fieldset>
+
+<fieldset>
+  <legend>Parser configuration (JSON)</legend>
+  <p class="p1-help">Same format as the <a href="https://github.com/grodansparadis/vscpl2drv-energy-p1" target="_blank">vscpl2drv-energy-p1</a>
+    driver: <code>items</code> and <code>alarms</code> can be copied between the two. Changes take effect when saved.</p>
+  <textarea id="p1-json" spellcheck="false" aria-label="Parser configuration JSON"></textarea>
+  <div class="p1-btns">
+    <button type="button" class="bgrn" id="p1-save">Save</button>
+    <button type="button" id="p1-reload">Reload saved</button>
+    <button type="button" id="p1-default">Load defaults</button>
+    <button type="button" class="bred" id="p1-reset">Use defaults</button>
+  </div>
+  <p class="p1-msg" id="p1-msg" role="status"></p>
+  <details class="p1-help">
+    <summary>Configuration keys</summary>
+    <table>
+      <tr><td><code>serial</code></td><td><code>baudrate</code>, <code>bits</code>, <code>parity</code> (N/E/O), <code>stopbits</code>,
+        <code>rx-gpio</code> (meter data pin), <code>rx-invert</code> (true if the data line is not inverted in hardware).
+        HAN/P1 is 115200 8N1.</td></tr>
+      <tr><td><code>event-interval</code></td><td>Seconds between measurement events, 0 = every telegram.
+        Alarms are always checked on every telegram.</td></tr>
+      <tr><td><code>items[]</code></td><td><code>token</code> OBIS code (matched at the start of the line), <code>description</code>,
+        <code>vscp-class</code> (10, 60, 65, 1040 or 1060), <code>vscp-type</code>, <code>sensorindex</code>,
+        <code>guid-lsb</code>, <code>zone</code>, <code>subzone</code>, <code>factor</code> (value is multiplied by it),
+        <code>units</code> (meter unit to VSCP unit code, e.g. <code>{"kW": 0}</code>; case is ignored),
+        <code>store</code> (name used by alarms).</td></tr>
+      <tr><td><code>alarms[]</code></td><td><code>type</code> "on" (CLASS1.ALARM, Alarm) or "off" (Alarm reset),
+        <code>variable</code> (an item's <code>store</code>), <code>op</code> "&gt;" or "&lt;", <code>value</code>
+        (compared with the value after <code>factor</code>), <code>one-shot</code>, <code>alarm-byte</code>,
+        <code>zone</code>, <code>subzone</code>. An alarm is sent when the condition becomes true; it is sent
+        again after the condition has been false, unless <code>one-shot</code> is set.</td></tr>
+    </table>
+  </details>
+</fieldset>
+
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  var msg = $('p1-msg'), ta = $('p1-json');
+  function say(kind, text) { msg.dataset.kind = kind; msg.textContent = text; }
+
+  /* Pretty print with one item / alarm per line, like the driver's files */
+  function format(obj) {
+    var keys = Object.keys(obj), out = [];
+    keys.forEach(function (k) {
+      var v = obj[k], s;
+      if (Array.isArray(v) && v.length && typeof v[0] === 'object') {
+        s = '[\n' + v.map(function (x) { return '    ' + JSON.stringify(x).replace(/,"/g, ', "').replace(/":/g, '": '); }).join(',\n') + '\n  ]';
+      } else {
+        s = JSON.stringify(v).replace(/,"/g, ', "').replace(/":/g, '": ');
+      }
+      out.push('  ' + JSON.stringify(k) + ': ' + s);
+    });
+    return '{\n' + out.join(',\n') + '\n}\n';
+  }
+  function show(text) {
+    try { ta.value = format(JSON.parse(text)); } catch (e) { ta.value = text; }
+  }
+  function load(url, note) {
+    return fetch(url, { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (t) { show(t); if (note) say('ok', note); })
+      .catch(function (e) { say('err', 'Could not load: ' + e.message); });
+  }
+  function post(url, body, okText) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
+      .then(function (js) { if (js.ok) { say('ok', okText); status(); } else say('err', js.error || 'Failed'); return js.ok; })
+      .catch(function (e) { say('err', 'Could not save: ' + e.message); return false; });
+  }
+
+  $('p1-save').onclick = function () {
+    var text = ta.value;
+    try { JSON.parse(text); } catch (e) { say('err', 'Not valid JSON: ' + e.message); return; }
+    say('', 'Saving…');
+    post('/docfgp1', text, 'Saved and applied.');
+  };
+  $('p1-reload').onclick = function () { load('/p1config.json', 'Loaded the active configuration.'); };
+  $('p1-default').onclick = function () { load('/p1default.json', 'Defaults loaded into the editor. Press Save to use them.'); };
+  $('p1-reset').onclick = function () {
+    if (!confirm('Remove the saved configuration and use the built in defaults?')) return;
+    post('/docfgp1reset', '{}', 'Saved configuration removed, defaults in use.').then(function (ok) { if (ok) load('/p1config.json'); });
+  };
+
+  function status() {
+    fetch('/p1status.json', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (s) {
+        $('p1-tel').textContent = s.telegrams + (s.nocrc ? ' (' + s.nocrc + ' without CRC)' : '');
+        $('p1-age').textContent = s.age < 0 ? 'never' : (s.age < 2000 ? 'now' : Math.round(s.age / 1000) + ' s ago');
+        if (s.age < 0 || s.age > 30000) $('p1-age-box').setAttribute('data-bad', ''); else $('p1-age-box').removeAttribute('data-bad');
+        $('p1-crc').textContent = s['crc-errors'] + (s.overflows ? ' · ' + s.overflows + ' too long' : '');
+        if (s['crc-errors'] || s.overflows) $('p1-crc-box').setAttribute('data-bad', ''); else $('p1-crc-box').removeAttribute('data-bad');
+        $('p1-ev').textContent = s.events;
+        $('p1-hdr').textContent = s.header || '—';
+        $('p1-in').textContent = 'GPIO' + s['rx-gpio'] + ', ' + s.baudrate + ' baud';
+        $('p1-src').textContent = (s.stored ? 'saved' : 'built in defaults') + ', ' + s.items + ' items, ' + s.alarms + ' alarms';
+        $('p1-err-line').hidden = !s['last-error'];
+        $('p1-err').textContent = s['last-error'];
+        if (s.telegram) $('p1-telegram').textContent = s.telegram.replace(/\r/g, '');
+      })
+      .catch(function () {})
+      .then(function () { setTimeout(status, 2000); });
+  }
+
+  load('/p1config.json');
+  status();
+})();
+</script>

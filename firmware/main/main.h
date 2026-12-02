@@ -102,7 +102,8 @@ typedef enum {
   CH_MULTI,    // Multicast
   CH_MQTT,     // MQTT
   CH_BLE,      // BLE
-  CH_UART      // UART
+  CH_UART,     // UART
+  CH_LINK_CLIENT // tcp/ip link protocol client (remote server)
 } dev_channel_t;
 
 // All transports use this structure for state
@@ -138,6 +139,13 @@ typedef struct {
 
 // OTA
 #define DEFAULT_APP_OTA_URL_MAX_SIZE 128
+// Time server used for the wall clock (hourly energy history)
+#define DEFAULT_SNTP_SERVER "pool.ntp.org"
+
+// Local time zone (POSIX TZ). Months and years in the energy history start at
+// local midnight. Default: Sweden (CET/CEST).
+#define DEFAULT_TIMEZONE "CET-1CEST,M3.5.0,M10.5.0/3"
+
 #define DEFAULT_APP_OTA_URL          "http://vscp.org/firmware/vscp-smart-p1/firmware.bin"
 
 #define DEFAULT_TCPIP_VER 4 // Ipv6 = 6 or Ipv4 = 4
@@ -186,6 +194,13 @@ typedef struct {
 #define DEFAULT_VSCP_LINK_PORT     9598
 #define DEFAULT_VSCP_LINK_USER     "vscp"
 #define DEFAULT_VSCP_LINK_PASSWORD "secret"
+
+#define DEFAULT_LINKCLI_ENABLE   false
+#define DEFAULT_LINKCLI_HOST     ""
+#define DEFAULT_LINKCLI_PORT     9598
+#define DEFAULT_LINKCLI_USER     "admin"
+#define DEFAULT_LINKCLI_PASSWORD "secret"
+#define DEFAULT_LINKCLI_RX       false
 
 #define DEFAULT_MQTT_ENABLE            false
 #define DEFAULT_MQTT_LOGGING_ENABLE    false
@@ -277,6 +292,14 @@ typedef struct {
   uint16_t vscplinkPort;  // VSCP link protocol port
   char vscplinkUser[32];  // VSCP link protocol user
   char vscplinkPw[32];    // VSCP link protocol password
+
+  // VSCP link protocol client (connects to a remote VSCP server)
+  uint8_t enableLinkCli; // Enable the client
+  char linkCliHost[64];  // Server host name or IP address
+  uint16_t linkCliPort;  // Server port
+  char linkCliUser[32];  // User name (empty = no login)
+  char linkCliPw[32];    // Password
+  uint8_t linkCliRx;     // Also fetch events from the server
 
   // MQTT
   uint8_t enableMqtt;        // Enable MQTT
