@@ -1,0 +1,33 @@
+{
+  "serial": {"baudrate": 115200, "bits": 8, "parity": "N", "stopbits": 1, "rx-gpio": 20, "rx-invert": false},
+  "event-interval": 10,
+  "items": [
+    {"token": "1-0:1.8.0", "description": "Active energy import (from grid)", "vscp-class": 1040, "vscp-type": 13, "sensorindex": 0, "guid-lsb": 0, "zone": 0, "subzone": 0, "factor": 1, "units": {"kWh": 1}, "store": "energy_out"},
+    {"token": "1-0:2.8.0", "description": "Active energy export (to grid)", "vscp-class": 1040, "vscp-type": 13, "sensorindex": 1, "guid-lsb": 1, "zone": 0, "subzone": 0, "factor": 1, "units": {"kWh": 1}, "store": "energy_in"},
+    {"token": "1-0:3.8.0", "description": "Reactive energy import", "vscp-class": 1040, "vscp-type": 65, "sensorindex": 2, "guid-lsb": 2, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvarh": 0}, "store": "reactive_energy_out"},
+    {"token": "1-0:4.8.0", "description": "Reactive energy export", "vscp-class": 1040, "vscp-type": 65, "sensorindex": 3, "guid-lsb": 3, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvarh": 0}, "store": "reactive_energy_in"},
+    {"token": "1-0:1.7.0", "description": "Active power import (W)", "vscp-class": 1040, "vscp-type": 14, "sensorindex": 4, "guid-lsb": 4, "zone": 0, "subzone": 0, "factor": 1000, "units": {"kW": 0}, "store": "active_effect_out"},
+    {"token": "1-0:2.7.0", "description": "Active power export (W)", "vscp-class": 1040, "vscp-type": 14, "sensorindex": 5, "guid-lsb": 5, "zone": 0, "subzone": 0, "factor": 1000, "units": {"kW": 0}, "store": "active_effect_in"},
+    {"token": "1-0:3.7.0", "description": "Reactive power import (kvar)", "vscp-class": 1040, "vscp-type": 64, "sensorindex": 6, "guid-lsb": 6, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvar": 1}, "store": "reactive_effect_out"},
+    {"token": "1-0:4.7.0", "description": "Reactive power export (kvar)", "vscp-class": 1040, "vscp-type": 64, "sensorindex": 7, "guid-lsb": 7, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvar": 1}, "store": "reactive_effect_in"},
+    {"token": "1-0:21.7.0", "description": "Active power import L1 (W)", "vscp-class": 1040, "vscp-type": 14, "sensorindex": 8, "guid-lsb": 8, "zone": 0, "subzone": 0, "factor": 1000, "units": {"kW": 0}, "store": "active_effect_out_l1"},
+    {"token": "1-0:41.7.0", "description": "Active power import L2 (W)", "vscp-class": 1040, "vscp-type": 14, "sensorindex": 9, "guid-lsb": 9, "zone": 0, "subzone": 0, "factor": 1000, "units": {"kW": 0}, "store": "active_effect_out_l2"},
+    {"token": "1-0:61.7.0", "description": "Active power import L3 (W)", "vscp-class": 1040, "vscp-type": 14, "sensorindex": 10, "guid-lsb": 10, "zone": 0, "subzone": 0, "factor": 1000, "units": {"kW": 0}, "store": "active_effect_out_l3"},
+    {"token": "1-0:22.7.0", "description": "Active power export L1 (W)", "vscp-class": 1040, "vscp-type": 14, "sensorindex": 11, "guid-lsb": 11, "zone": 0, "subzone": 0, "factor": 1000, "units": {"kW": 0}, "store": "active_effect_in_l1"},
+    {"token": "1-0:42.7.0", "description": "Active power export L2 (W)", "vscp-class": 1040, "vscp-type": 14, "sensorindex": 12, "guid-lsb": 12, "zone": 0, "subzone": 0, "factor": 1000, "units": {"kW": 0}, "store": "active_effect_in_l2"},
+    {"token": "1-0:62.7.0", "description": "Active power export L3 (W)", "vscp-class": 1040, "vscp-type": 14, "sensorindex": 13, "guid-lsb": 13, "zone": 0, "subzone": 0, "factor": 1000, "units": {"kW": 0}, "store": "active_effect_in_l3"},
+    {"token": "1-0:23.7.0", "description": "Reactive power import L1 (kvar)", "vscp-class": 1040, "vscp-type": 64, "sensorindex": 14, "guid-lsb": 14, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvar": 1}, "store": "reactive_effect_out_l1"},
+    {"token": "1-0:43.7.0", "description": "Reactive power import L2 (kvar)", "vscp-class": 1040, "vscp-type": 64, "sensorindex": 15, "guid-lsb": 15, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvar": 1}, "store": "reactive_effect_out_l2"},
+    {"token": "1-0:63.7.0", "description": "Reactive power import L3 (kvar)", "vscp-class": 1040, "vscp-type": 64, "sensorindex": 16, "guid-lsb": 16, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvar": 1}, "store": "reactive_effect_out_l3"},
+    {"token": "1-0:24.7.0", "description": "Reactive power export L1 (kvar)", "vscp-class": 1040, "vscp-type": 64, "sensorindex": 17, "guid-lsb": 17, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvar": 1}, "store": "reactive_effect_in_l1"},
+    {"token": "1-0:44.7.0", "description": "Reactive power export L2 (kvar)", "vscp-class": 1040, "vscp-type": 64, "sensorindex": 18, "guid-lsb": 18, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvar": 1}, "store": "reactive_effect_in_l2"},
+    {"token": "1-0:64.7.0", "description": "Reactive power export L3 (kvar)", "vscp-class": 1040, "vscp-type": 64, "sensorindex": 19, "guid-lsb": 19, "zone": 0, "subzone": 0, "factor": 1, "units": {"kvar": 1}, "store": "reactive_effect_in_l3"},
+    {"token": "1-0:32.7.0", "description": "Voltage L1", "vscp-class": 1040, "vscp-type": 16, "sensorindex": 20, "guid-lsb": 20, "zone": 0, "subzone": 0, "factor": 1, "units": {"V": 0}, "store": "voltage_l1"},
+    {"token": "1-0:52.7.0", "description": "Voltage L2", "vscp-class": 1040, "vscp-type": 16, "sensorindex": 21, "guid-lsb": 21, "zone": 0, "subzone": 0, "factor": 1, "units": {"V": 0}, "store": "voltage_l2"},
+    {"token": "1-0:72.7.0", "description": "Voltage L3", "vscp-class": 1040, "vscp-type": 16, "sensorindex": 22, "guid-lsb": 22, "zone": 0, "subzone": 0, "factor": 1, "units": {"V": 0}, "store": "voltage_l3"},
+    {"token": "1-0:31.7.0", "description": "Current L1", "vscp-class": 1040, "vscp-type": 5, "sensorindex": 23, "guid-lsb": 23, "zone": 0, "subzone": 0, "factor": 1, "units": {"A": 0}, "store": "current_l1"},
+    {"token": "1-0:51.7.0", "description": "Current L2", "vscp-class": 1040, "vscp-type": 5, "sensorindex": 24, "guid-lsb": 24, "zone": 0, "subzone": 0, "factor": 1, "units": {"A": 0}, "store": "current_l2"},
+    {"token": "1-0:71.7.0", "description": "Current L3", "vscp-class": 1040, "vscp-type": 5, "sensorindex": 25, "guid-lsb": 25, "zone": 0, "subzone": 0, "factor": 1, "units": {"A": 0}, "store": "current_l3"}
+  ],
+  "alarms": []
+}

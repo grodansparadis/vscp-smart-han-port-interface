@@ -58,6 +58,9 @@
 #include <esp_tls_crypto.h>
 #include <esp_wifi.h>
 #include <esp_netif.h>
+#include <esp_netif_sntp.h>
+#include <stdlib.h>
+#include <time.h>
 #include <lwip/sockets.h>
 #include <lwip/ip4_addr.h>
 #include <nvs_flash.h>
@@ -90,6 +93,8 @@
 #include "multicastsrv.h"
 #include "websrv.h"
 #include "websocksrv.h"
+#include "han.h"
+#include "linkclient.h"
 #include "mqtt.h"
 
 #include "main.h"
@@ -153,6 +158,12 @@ node_persistent_config_t g_persistent = {
   .vscplinkUser   = DEFAULT_VSCP_LINK_USER,
   .vscplinkPw     = DEFAULT_VSCP_LINK_PASSWORD,
 
+  .enableLinkCli   = DEFAULT_LINKCLI_ENABLE,
+  .linkCliHost     = DEFAULT_LINKCLI_HOST,
+  .linkCliPort     = DEFAULT_LINKCLI_PORT,
+  .linkCliUser     = DEFAULT_LINKCLI_USER,
+  .linkCliPw       = DEFAULT_LINKCLI_PASSWORD,
+  .linkCliRx       = DEFAULT_LINKCLI_RX,
   .enableMqtt      = DEFAULT_MQTT_ENABLE,
   .enableMqttTls   = DEFAULT_MQTT_TLS_ENABLE,
   .mqttUrl         = DEFAULT_MQTT_URL,
@@ -207,6 +218,7 @@ transport_t tr_mqtt                        = {}; // MQTT client transport
 transport_t tr_multicast                   = {}; // Multicast UDP transport
 transport_t tr_udp                         = {}; // UDP broadcast transport
 transport_t tr_websockets                  = {}; // WebSocket server transport
+transport_t tr_linkclient                  = {}; // VSCP link protocol client transport
 
 // ============================================================================
 //                         Event Distribution
@@ -258,6 +270,10 @@ dispatch_event_to_transports(const vscp_event_t *pev)
         transport_queue_event(&tr_tcpsrv[i], pev, "VSCP link");
       }
     }
+  }
+
+  if (g_persistent.enableLinkCli && tr_linkclient.open) {
+    transport_queue_event(&tr_linkclient, pev, "VSCP link client");
   }
 
   if (g_persistent.enableMqtt) {
@@ -899,6 +915,43 @@ initPersistentStorage(void)
                          "bMcastHbeat",
                          g_persistent.bHeartbeat,
                          DEFAULT_MULTICAST_HEARTBEAT,
+                         TAG,
+                         "%d");
+
+  // * * * VSCP link protocol client * * *
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "enableLinkCli",
+                         g_persistent.enableLinkCli,
+                         DEFAULT_LINKCLI_ENABLE,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "linkCliHost", g_persistent.linkCliHost, DEFAULT_LINKCLI_HOST, TAG);
+
+  NVS_GET_OR_SET_DEFAULT(u16,
+                         nvs_get_u16,
+                         nvs_set_u16,
+                         g_nvsHandle,
+                         "linkCliPort",
+                         g_persistent.linkCliPort,
+                         DEFAULT_LINKCLI_PORT,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "linkCliUser", g_persistent.linkCliUser, DEFAULT_LINKCLI_USER, TAG);
+  NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "linkCliPw", g_persistent.linkCliPw, DEFAULT_LINKCLI_PASSWORD, TAG);
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "linkCliRx",
+                         g_persistent.linkCliRx,
+                         DEFAULT_LINKCLI_RX,
                          TAG,
                          "%d");
 
@@ -2070,6 +2123,22 @@ app_main(void)
   xEventGroupWaitBits(wifi_event_group, WIFI_CONNECTED_EVENT, false, true, portMAX_DELAY);
 
   // ============================================================================
+  //                    Time sync (SNTP)
+  // ============================================================================
+
+  // Wall clock time is needed for the hourly energy history (powerdata.c)
+  // and the monthly/yearly history (energyhist.c, local months).
+  // Runs in the background and resyncs every CONFIG_LWIP_SNTP_UPDATE_DELAY ms.
+  setenv("TZ", DEFAULT_TIMEZONE, 1);
+  tzset();
+  {
+    esp_sntp_config_t sntp_cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG(DEFAULT_SNTP_SERVER);
+    if (ESP_OK != esp_netif_sntp_init(&sntp_cfg)) {
+      ESP_LOGW(TAG, "Failed to start SNTP, hourly energy history disabled");
+    }
+  }
+
+  // ============================================================================
   //                    Load Configuration from NVS
   // ============================================================================
 
@@ -2079,6 +2148,16 @@ app_main(void)
 
   // Start HTTP server for web-based configuration interface
   server_httpd = start_webserver();
+
+  // HAN/P1 meter reader (power page data, measurement and alarm events)
+  if (ESP_OK != han_start()) {
+    ESP_LOGE(TAG, "Failed to start the HAN/P1 reader");
+  }
+
+  // VSCP link protocol client (idle until enabled in the configuration)
+  if (ESP_OK != linkclient_start()) {
+    ESP_LOGE(TAG, "Failed to start the VSCP link client");
+  }
 
   // Start websocket instance for real-time event monitoring and control (if enabled)
   // if (g_persistent.enableWebsock) {

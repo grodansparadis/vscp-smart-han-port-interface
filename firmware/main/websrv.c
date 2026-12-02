@@ -73,6 +73,10 @@
 #include "websocksrv.h"
 #include "websrv.h"
 #include "udpsrv.h"
+#include "powerdata.h"
+#include "energyhist.h"
+#include "han.h"
+#include "linkclient.h"
 #include "build/build_counter.h"
 
 #if !CONFIG_HTTPD_WS_SUPPORT
@@ -140,6 +144,20 @@ static int web_log_vprintf(const char *fmt, va_list args);
 static void web_log_capture_line(const char *line);
 static esp_err_t logs_get_handler(httpd_req_t *req);
 static esp_err_t logstream_get_handler(httpd_req_t *req);
+static esp_err_t power_get_handler(httpd_req_t *req);
+static esp_err_t power_json_get_handler(httpd_req_t *req);
+static esp_err_t power_hourly_get_handler(httpd_req_t *req);
+static esp_err_t power_months_get_handler(httpd_req_t *req);
+
+// Body of the power page (main/web/power-body.html, embedded by CMake)
+extern const char power_body_html_start[] asm("_binary_power_body_html_start");
+
+// Body of the HAN/P1 parser page (main/web/p1-body.html, embedded by CMake)
+extern const char p1_body_html_start[] asm("_binary_p1_body_html_start");
+static esp_err_t p1_get_handler(httpd_req_t *req);
+static esp_err_t p1_json_get_handler(httpd_req_t *req, char *json);
+static esp_err_t do_p1_post_handler(httpd_req_t *req);
+static esp_err_t do_p1_reset_post_handler(httpd_req_t *req);
 static void web_log_hook_init(void);
 
 // Max length a file path can have on storage
@@ -1566,6 +1584,11 @@ mainpg_get_handler(httpd_req_t *req)
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf,
+          "<p><form id=but1p class=\"button\" action='/power' method='get'><button class=\"bgrn\">Power "
+          "Meter</button></form></p>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
           "<p><form id=but2 class=\"button\" action='info' method='get'><button>Node Information</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
@@ -1730,6 +1753,263 @@ logstream_get_handler(httpd_req_t *req)
   return ESP_OK;
 }
 
+///////////////////////////////////////////////////////////////////////////////
+// power_get_handler
+//
+// Power meter page. Readings are fetched by the page from /power.json.
+//
+
+static esp_err_t
+power_get_handler(httpd_req_t *req)
+{
+  char *buf = (char *) calloc(CHUNK_BUFSIZE, 1);
+  if (NULL == buf) {
+    return ESP_ERR_NO_MEM;
+  }
+
+  const esp_app_desc_t *appDescr = esp_app_get_description();
+
+  sprintf(buf, WEBPAGE_START_TEMPLATE, g_persistent.nodeName, "Power Meter");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  // Embedded text file is nul terminated
+  httpd_resp_send_chunk(req, power_body_html_start, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf, WEBPAGE_END_TEMPLATE, web_ui_version(appDescr), g_persistent.nodeName);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, NULL, 0);
+
+  free(buf);
+  return ESP_OK;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// power_json_get_handler
+//
+// Latest meter readings as JSON, see power_data_to_json() in powerdata.h
+//
+
+static esp_err_t
+power_json_get_handler(httpd_req_t *req)
+{
+  char buf[1024];
+
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+
+  if (power_data_to_json(buf, sizeof(buf)) < 0) {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Power data does not fit buffer");
+    return ESP_FAIL;
+  }
+
+  return httpd_resp_sendstr(req, buf);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// power_hourly_get_handler
+//
+// Hourly import energy history as JSON, see power_hourly_to_json() in powerdata.h
+//
+
+static esp_err_t
+power_hourly_get_handler(httpd_req_t *req)
+{
+  char *buf = (char *) malloc(2048);
+  if (NULL == buf) {
+    return ESP_ERR_NO_MEM;
+  }
+
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+
+  esp_err_t rv;
+  if (power_hourly_to_json(buf, 2048) < 0) {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Hourly data does not fit buffer");
+    rv = ESP_FAIL;
+  }
+  else {
+    rv = httpd_resp_sendstr(req, buf);
+  }
+
+  free(buf);
+  return rv;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// power_months_get_handler
+//
+// Monthly import energy as JSON, see energy_hist_to_json() in energyhist.h
+//
+
+#define POWER_MONTHS_BUFSIZE ENERGY_HIST_JSON_SIZE
+
+static esp_err_t
+power_months_get_handler(httpd_req_t *req)
+{
+  char *buf = (char *) malloc(POWER_MONTHS_BUFSIZE);
+  if (NULL == buf) {
+    return ESP_ERR_NO_MEM;
+  }
+
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+
+  esp_err_t rv;
+  if (energy_hist_to_json(buf, POWER_MONTHS_BUFSIZE) < 0) {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Monthly data does not fit buffer");
+    rv = ESP_FAIL;
+  }
+  else {
+    rv = httpd_resp_sendstr(req, buf);
+  }
+
+  free(buf);
+  return rv;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// p1_get_handler
+//
+// HAN/P1 parser status and configuration page
+//
+
+static esp_err_t
+p1_get_handler(httpd_req_t *req)
+{
+  char *buf = (char *) calloc(CHUNK_BUFSIZE, 1);
+  if (NULL == buf) {
+    return ESP_ERR_NO_MEM;
+  }
+
+  const esp_app_desc_t *appDescr = esp_app_get_description();
+
+  sprintf(buf, WEBPAGE_START_TEMPLATE, g_persistent.nodeName, "HAN P1 Parser");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  httpd_resp_send_chunk(req, p1_body_html_start, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf, WEBPAGE_CONFIG_END_TEMPLATE, web_ui_version(appDescr), g_persistent.nodeName);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, NULL, 0);
+
+  free(buf);
+  return ESP_OK;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// p1_json_get_handler
+//
+// Send a JSON text. Takes ownership of json (freed here) unless it is the
+// static default configuration.
+//
+
+static esp_err_t
+p1_json_get_handler(httpd_req_t *req, char *json)
+{
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+
+  if (NULL == json) {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Out of memory");
+    return ESP_FAIL;
+  }
+
+  esp_err_t rv = httpd_resp_sendstr(req, json);
+  if (json != han_get_default_config()) {
+    free(json);
+  }
+  return rv;
+}
+
+// Send {"ok":true} or {"ok":false,"error":"..."}
+static esp_err_t
+p1_send_result(httpd_req_t *req, const char *error)
+{
+  httpd_resp_set_type(req, "application/json");
+  cJSON *root = cJSON_CreateObject();
+  cJSON_AddBoolToObject(root, "ok", (NULL == error));
+  if (NULL != error) {
+    httpd_resp_set_status(req, HTTPD_400);
+    cJSON_AddStringToObject(root, "error", error);
+  }
+  char *json   = cJSON_PrintUnformatted(root);
+  esp_err_t rv = httpd_resp_sendstr(req, (NULL != json) ? json : "{\"ok\":false}");
+  free(json);
+  cJSON_Delete(root);
+  return rv;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// do_p1_post_handler
+//
+// Save a new parser configuration (JSON body)
+//
+
+static esp_err_t
+do_p1_post_handler(httpd_req_t *req)
+{
+  if ((req->content_len <= 0) || (req->content_len > HAN_CONFIG_MAX)) {
+    return p1_send_result(req, "Configuration is empty or too large");
+  }
+
+  char *json = (char *) calloc(req->content_len + 1, 1);
+  if (NULL == json) {
+    return p1_send_result(req, "Out of memory");
+  }
+
+  int remaining = req->content_len;
+  int offset    = 0;
+  while (remaining > 0) {
+    int recv_len = httpd_req_recv(req, json + offset, MIN(remaining, 1024));
+    if (HTTPD_SOCK_ERR_TIMEOUT == recv_len) {
+      continue;
+    }
+    if (recv_len <= 0) {
+      free(json);
+      return p1_send_result(req, "Failed to receive configuration");
+    }
+    remaining -= recv_len;
+    offset += recv_len;
+  }
+  json[offset] = '\0';
+
+  char err[160];
+  esp_err_t rv = han_set_config(json, err, sizeof(err));
+  free(json);
+  return p1_send_result(req, (ESP_OK == rv) ? NULL : err);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// do_p1_reset_post_handler
+//
+// Remove the stored parser configuration (built in default is used)
+//
+
+static esp_err_t
+do_p1_reset_post_handler(httpd_req_t *req)
+{
+  char discard[64];
+  int remaining = req->content_len;
+  while (remaining > 0) {
+    int n = httpd_req_recv(req, discard, MIN(remaining, (int) sizeof(discard)));
+    if (n <= 0) {
+      break;
+    }
+    remaining -= n;
+  }
+  return p1_send_result(req, (ESP_OK == han_reset_config()) ? NULL : "Failed to load the defaults");
+}
+
+static const httpd_uri_t p1post = { .uri      = "/docfgp1",
+                                    .method   = HTTP_POST,
+                                    .handler  = do_p1_post_handler,
+                                    .user_ctx = NULL };
+
+static const httpd_uri_t p1resetpost = { .uri      = "/docfgp1reset",
+                                         .method   = HTTP_POST,
+                                         .handler  = do_p1_reset_post_handler,
+                                         .user_ctx = NULL };
+
 // static const httpd_uri_t mainpg = { .uri     = "/index.html",
 //                                    .method  = HTTP_GET,
 //                                    .handler = mainpg_get_handler,
@@ -1775,6 +2055,9 @@ config_get_handler(httpd_req_t *req)
   sprintf(buf, "<p><form id=but1 class=\"button\" action='cfgmodule' method='get'><button>Module</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
+  sprintf(buf, "<p><form id=but1p class=\"button\" action='cfgp1' method='get'><button>HAN P1 Parser</button></form></p>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
   sprintf(buf, "<p><form id=but2 class=\"button\" action='cfgwifi' method='get'><button>WiFi</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
@@ -1785,6 +2068,10 @@ config_get_handler(httpd_req_t *req)
   sprintf(
     buf,
     "<p><form id=but3 class=\"button\" action='cfgvscplink' method='get'><button>VSCP Link Srv</button></form></p>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<p><form id=but3 class=\"button\" action='cfglinkcli' method='get'><button>VSCP Link Client</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf, "<p><form id=but3 class=\"button\" action='cfgmqtt' method='get'><button>MQTT</button></form></p>");
@@ -1889,6 +2176,13 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddNumberToObject(persistent, "vscplinkPort", g_persistent.vscplinkPort);
   cJSON_AddStringToObject(persistent, "vscplinkUser", g_persistent.vscplinkUser);
   backup_add_encrypted_str_field(persistent, "vscplinkPw", g_persistent.vscplinkPw);
+
+  cJSON_AddNumberToObject(persistent, "enableLinkCli", g_persistent.enableLinkCli);
+  cJSON_AddStringToObject(persistent, "linkCliHost", g_persistent.linkCliHost);
+  cJSON_AddNumberToObject(persistent, "linkCliPort", g_persistent.linkCliPort);
+  cJSON_AddStringToObject(persistent, "linkCliUser", g_persistent.linkCliUser);
+  backup_add_encrypted_str_field(persistent, "linkCliPw", g_persistent.linkCliPw);
+  cJSON_AddNumberToObject(persistent, "linkCliRx", g_persistent.linkCliRx);
 
   cJSON_AddNumberToObject(persistent, "enableMqtt", g_persistent.enableMqtt);
   cJSON_AddNumberToObject(persistent, "enableMqttTls", g_persistent.enableMqttTls);
@@ -2107,6 +2401,13 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_str(g_nvsHandle, "vscplinkUser", g_persistent.vscplinkUser);
   rv |= nvs_set_str(g_nvsHandle, "vscplinkPw", g_persistent.vscplinkPw);
 
+  rv |= nvs_set_u8(g_nvsHandle, "enableLinkCli", g_persistent.enableLinkCli);
+  rv |= nvs_set_str(g_nvsHandle, "linkCliHost", g_persistent.linkCliHost);
+  rv |= nvs_set_u16(g_nvsHandle, "linkCliPort", g_persistent.linkCliPort);
+  rv |= nvs_set_str(g_nvsHandle, "linkCliUser", g_persistent.linkCliUser);
+  rv |= nvs_set_str(g_nvsHandle, "linkCliPw", g_persistent.linkCliPw);
+  rv |= nvs_set_u8(g_nvsHandle, "linkCliRx", g_persistent.linkCliRx);
+
   rv |= nvs_set_u8(g_nvsHandle, "enableMqtt", g_persistent.enableMqtt);
   rv |= nvs_set_u8(g_nvsHandle, "enableMqttTls", g_persistent.enableMqttTls);
   rv |= nvs_set_str(g_nvsHandle, "mqttUrl", g_persistent.mqttUrl);
@@ -2303,6 +2604,12 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_u16(persistent, "vscplinkPort", &g_persistent.vscplinkPort);
   backup_json_get_str(persistent, "vscplinkUser", g_persistent.vscplinkUser, sizeof(g_persistent.vscplinkUser));
   backup_json_get_secret_str(persistent, "vscplinkPw", g_persistent.vscplinkPw, sizeof(g_persistent.vscplinkPw));
+  backup_json_get_u8(persistent, "enableLinkCli", &g_persistent.enableLinkCli);
+  backup_json_get_str(persistent, "linkCliHost", g_persistent.linkCliHost, sizeof(g_persistent.linkCliHost));
+  backup_json_get_u16(persistent, "linkCliPort", &g_persistent.linkCliPort);
+  backup_json_get_str(persistent, "linkCliUser", g_persistent.linkCliUser, sizeof(g_persistent.linkCliUser));
+  backup_json_get_secret_str(persistent, "linkCliPw", g_persistent.linkCliPw, sizeof(g_persistent.linkCliPw));
+  backup_json_get_u8(persistent, "linkCliRx", &g_persistent.linkCliRx);
   backup_json_get_u8(persistent, "enableMqtt", &g_persistent.enableMqtt);
   backup_json_get_u8(persistent, "enableMqttTls", &g_persistent.enableMqttTls);
   backup_json_get_str(persistent, "mqttUrl", g_persistent.mqttUrl, sizeof(g_persistent.mqttUrl));
@@ -5168,6 +5475,204 @@ set_content_type_from_file(httpd_req_t *req, const char *filename)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+// VSCP link protocol client configuration
+//
+
+// Copy src to dst with the characters that matter in an HTML attribute escaped
+static void
+html_attr_escape(char *dst, size_t size, const char *src)
+{
+  size_t pos = 0;
+  for (; *src && (pos + 7 < size); src++) {
+    const char *rep = NULL;
+    switch (*src) {
+      case '&': rep = "&amp;"; break;
+      case '"': rep = "&quot;"; break;
+      case '\'': rep = "&#39;"; break;
+      case '<': rep = "&lt;"; break;
+      case '>': rep = "&gt;"; break;
+    }
+    if (NULL != rep) {
+      size_t n = strlen(rep);
+      memcpy(dst + pos, rep, n);
+      pos += n;
+    }
+    else {
+      dst[pos++] = *src;
+    }
+  }
+  dst[pos] = '\0';
+}
+
+static esp_err_t
+config_linkcli_get_handler(httpd_req_t *req)
+{
+  char esc[200];
+  char *buf = (char *) calloc(CHUNK_BUFSIZE, 1);
+  if (NULL == buf) {
+    return ESP_ERR_NO_MEM;
+  }
+
+  const esp_app_desc_t *appDescr = esp_app_get_description();
+
+  sprintf(buf, WEBPAGE_START_TEMPLATE, g_persistent.nodeName, "VSCP Link Client");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  // Status, filled in from /linkclistatus.json
+  httpd_resp_sendstr_chunk(
+    req,
+    "<div id='lcstat' style='margin:0 0 1em 0;padding:.5em;border:1px solid #888;border-radius:4px'>"
+    "Status: <b id='lcstate'>&hellip;</b><br><small id='lcinfo'></small></div>"
+    "<script>"
+    "function lcPoll(){fetch('/linkclistatus.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{"
+    "var st=document.getElementById('lcstate'),inf=document.getElementById('lcinfo');"
+    "st.textContent=!s.enabled?'Disabled':(s.connected?'Connected to '+s.server:'Not connected');"
+    "st.style.color=!s.enabled?'':(s.connected?'#2a2':'#c33');"
+    "inf.textContent='Sent '+s.sent+', received '+s.received+', dropped '+s.overruns+', connects '+s.connects"
+    "+', errors '+s.errors+(s['last-error']?' \\u2013 last: '+s['last-error']:'');"
+    "}).catch(()=>{});}lcPoll();setInterval(lcPoll,3000);"
+    "</script>");
+
+  httpd_resp_sendstr_chunk(req,
+                           "<div><form id=but3 class=\"button\" action='/docfglinkcli' method='get'><fieldset>");
+
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"enable\" value=\"true\" %s><label> Enable</label><br><br>",
+          g_persistent.enableLinkCli ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  html_attr_escape(esc, sizeof(esc), g_persistent.linkCliHost);
+  sprintf(buf,
+          "Server <small style=\"display:inline;margin:0\"> (host name or IPv4 address)</small>:"
+          "<input type=\"text\" name=\"host\" maxlength=\"63\" value=\"%s\" >",
+          esc);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "Port <small style=\"display:inline;margin:0\"> (default:9598)</small>:"
+          "<input type=\"text\" name=\"port\" value=\"%u\" >",
+          g_persistent.linkCliPort);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  html_attr_escape(esc, sizeof(esc), g_persistent.linkCliUser);
+  sprintf(buf,
+          "Username <small style=\"display:inline;margin:0\"> (empty: no login)</small>:"
+          "<input type=\"text\" name=\"user\" maxlength=\"31\" value=\"%s\" >",
+          esc);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  httpd_resp_sendstr_chunk(req,
+                           "Password <small style=\"display:inline;margin:0\"> (empty: keep current)</small>:"
+                           "<input type=\"password\" name=\"password\" maxlength=\"31\" value=\"\" >");
+
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"rx\" value=\"true\" %s><label> Receive events from the server</label><br>",
+          g_persistent.linkCliRx ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  httpd_resp_sendstr_chunk(req, "<button class=\"bgrn bgrn:hover\">Save</button></fieldset></form></div>");
+
+  sprintf(buf, WEBPAGE_CONFIG_END_TEMPLATE, web_ui_version(appDescr), g_persistent.nodeName);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, NULL, 0);
+
+  free(buf);
+  return ESP_OK;
+}
+
+// Get a URL-decoded query parameter. Returns false if it is missing.
+static bool
+linkcli_query_str(const char *query, const char *key, char *out, size_t size)
+{
+  char param[WEBPAGE_PARAM_SIZE];
+  if (ESP_OK != httpd_query_key_value(query, key, param, sizeof(param))) {
+    return false;
+  }
+  char *decoded = urlDecode(param);
+  if (NULL == decoded) {
+    return false;
+  }
+  strncpy(out, decoded, size - 1);
+  out[size - 1] = '\0';
+  free(decoded);
+  return true;
+}
+
+static esp_err_t
+do_config_linkcli_get_handler(httpd_req_t *req)
+{
+  size_t len = httpd_req_get_url_query_len(req) + 1;
+
+  if (len > 1) {
+    char *query = (char *) malloc(len);
+    if (NULL == query) {
+      return ESP_ERR_NO_MEM;
+    }
+
+    if (ESP_OK == httpd_req_get_url_query_str(req, query, len)) {
+      char val[64];
+      esp_err_t rv = ESP_OK;
+
+      g_persistent.enableLinkCli = linkcli_query_str(query, "enable", val, sizeof(val)) && (NULL != strstr(val, "true"));
+      g_persistent.linkCliRx     = linkcli_query_str(query, "rx", val, sizeof(val)) && (NULL != strstr(val, "true"));
+
+      if (linkcli_query_str(query, "host", val, sizeof(val))) {
+        // Trim surrounding blanks
+        char *p = val;
+        while (' ' == *p) {
+          p++;
+        }
+        size_t n = strlen(p);
+        while (n && (' ' == p[n - 1])) {
+          p[--n] = '\0';
+        }
+        strncpy(g_persistent.linkCliHost, p, sizeof(g_persistent.linkCliHost) - 1);
+        g_persistent.linkCliHost[sizeof(g_persistent.linkCliHost) - 1] = '\0';
+      }
+
+      if (linkcli_query_str(query, "port", val, sizeof(val))) {
+        long port = strtol(val, NULL, 0);
+        if ((port > 0) && (port <= 65535)) {
+          g_persistent.linkCliPort = (uint16_t) port;
+        }
+      }
+
+      if (linkcli_query_str(query, "user", val, sizeof(val))) {
+        strncpy(g_persistent.linkCliUser, val, sizeof(g_persistent.linkCliUser) - 1);
+        g_persistent.linkCliUser[sizeof(g_persistent.linkCliUser) - 1] = '\0';
+      }
+
+      if (linkcli_query_str(query, "password", val, sizeof(val)) && ('\0' != val[0])) {
+        strncpy(g_persistent.linkCliPw, val, sizeof(g_persistent.linkCliPw) - 1);
+        g_persistent.linkCliPw[sizeof(g_persistent.linkCliPw) - 1] = '\0';
+      }
+
+      rv |= nvs_set_u8(g_nvsHandle, "enableLinkCli", g_persistent.enableLinkCli);
+      rv |= nvs_set_str(g_nvsHandle, "linkCliHost", g_persistent.linkCliHost);
+      rv |= nvs_set_u16(g_nvsHandle, "linkCliPort", g_persistent.linkCliPort);
+      rv |= nvs_set_str(g_nvsHandle, "linkCliUser", g_persistent.linkCliUser);
+      rv |= nvs_set_str(g_nvsHandle, "linkCliPw", g_persistent.linkCliPw);
+      rv |= nvs_set_u8(g_nvsHandle, "linkCliRx", g_persistent.linkCliRx);
+      rv |= nvs_commit(g_nvsHandle);
+      if (ESP_OK != rv) {
+        ESP_LOGE(TAG, "Failed to save VSCP link client settings");
+      }
+
+      linkclient_restart();
+    }
+
+    free(query);
+  }
+
+  const char *resp_str =
+    "<html><head><meta charset='utf-8'><meta http-equiv=\"refresh\" content=\"1;url=cfglinkcli\" "
+    "/><style>" WEBPAGE_STYLE_CSS "</style></head><body><h2 class=\"name\">saving module data...</h2></body></html>";
+  httpd_resp_send(req, resp_str, HTTPD_RESP_USE_STRLEN);
+
+  return ESP_OK;
+}
+
+///////////////////////////////////////////////////////////////////////////////
 // default_get_handler
 //
 // Handler to download a file kept on the server
@@ -5279,6 +5784,54 @@ default_get_handler(httpd_req_t *req)
   if (0 == strncmp(req->uri, "/config", 7)) {
     ESP_LOGV(TAG, "--------- config ---------\n");
     return config_get_handler(req);
+  }
+
+  if (0 == strncmp(req->uri, "/linkclistatus.json", 19)) {
+    return p1_json_get_handler(req, linkclient_status_json());
+  }
+
+  if (0 == strncmp(req->uri, "/cfglinkcli", 11)) {
+    return config_linkcli_get_handler(req);
+  }
+
+  if (0 == strncmp(req->uri, "/docfglinkcli", 13)) {
+    return do_config_linkcli_get_handler(req);
+  }
+
+  if (0 == strncmp(req->uri, "/p1status.json", 14)) {
+    return p1_json_get_handler(req, han_status_json());
+  }
+
+  if (0 == strncmp(req->uri, "/p1config.json", 14)) {
+    return p1_json_get_handler(req, han_get_config());
+  }
+
+  if (0 == strncmp(req->uri, "/p1default.json", 15)) {
+    return p1_json_get_handler(req, (char *) han_get_default_config());
+  }
+
+  if ((0 == strncmp(req->uri, "/cfgp1", 6)) &&
+      (('\0' == req->uri[6]) || ('?' == req->uri[6]) || (0 == strcmp(req->uri + 6, ".html")))) {
+    return p1_get_handler(req);
+  }
+
+  if (0 == strncmp(req->uri, "/power-months.json", 18)) {
+    return power_months_get_handler(req);
+  }
+
+  if (0 == strncmp(req->uri, "/power-hourly.json", 18)) {
+    return power_hourly_get_handler(req);
+  }
+
+  if (0 == strncmp(req->uri, "/power.json", 11)) {
+    return power_json_get_handler(req);
+  }
+
+  if ((0 == strncmp(req->uri, "/power", 6)) &&
+      (('\0' == req->uri[6]) || ('/' == req->uri[6]) || ('?' == req->uri[6]) ||
+       (0 == strncmp(req->uri + 6, ".html", 5)))) {
+    ESP_LOGV(TAG, "--------- power ---------\n");
+    return power_get_handler(req);
   }
 
   if (0 == strncmp(req->uri, "/logstream", 10)) {
@@ -5554,6 +6107,8 @@ start_webserver(void)
 
   // Start the httpd server
   ESP_LOGD(TAG, "Starting httpd server on port: '%d'", cfg.server_port);
+  power_data_init();
+
   if (httpd_start(&srv, &cfg) == ESP_OK) {
 
     // Set URI handlers
@@ -5594,6 +6149,8 @@ start_webserver(void)
     httpd_register_uri_handler(srv, &upgrdlocal);
     httpd_register_uri_handler(srv, &upgrdsiblinglocal);
     httpd_register_uri_handler(srv, &cfgrestorepost);
+    httpd_register_uri_handler(srv, &p1post);
+    httpd_register_uri_handler(srv, &p1resetpost);
 
     // httpd_register_uri_handler(srv, &config);
     //  httpd_register_uri_handler(srv, &cfgModule);
