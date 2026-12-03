@@ -139,8 +139,9 @@ USB usually resets into download mode by itself, without J5.
 The firmware can pass the meter data on to a second P1 device (see
 [Sharing the port](p1-parser.md#sharing-the-port-with-a-second-device)).
 Board revision C has **no output stage** for this. Below is the proposed
-stage for **revision D**: a mirror of the input stage, with a second RJ12
-socket.
+stage for **revision D**: a mirror of the input stage, with a second
+connector. It is drawn in the KiCad schematic (net `REPEAT` from GPIO10), but
+the PCB has not been updated yet, so the rev C Gerbers don't include it.
 
 ### Proposed circuit (rev D)
 
@@ -164,7 +165,7 @@ socket.
 | Q2 | BC847, SOT-23 (same as Q1) | Open collector output, inverts the 3.3 V UART signal to P1 logic |
 | R11 | 4.7 kΩ, 0805 | Base resistor, about 0.55 mA base current |
 | R12 | 10 kΩ, 0805 | Pull-up on GPIO10. Holds Q2 on (line low, the P1 idle level) while the ESP32 resets or boots, so the second device doesn't see a long "break" |
-| J6 | RJ12 6P6C socket, or a 6-pin header like J1 | Connector for the second device |
+| J6 | 6-pin header like J1 in the schematic, or an RJ12 6P6C socket | Connector for the second device |
 | JP1 | Solder jumper, open by default | Passes the meter's +5 V on to the second device. Close it only if both devices together stay within the meter's 250 mA |
 
 **How it works.** The second device has its own pull-up on the data line, as
