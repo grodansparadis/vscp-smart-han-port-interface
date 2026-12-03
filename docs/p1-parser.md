@@ -85,7 +85,7 @@ GPIO. A second P1 device (for example a Tibber Pulse or another reader) can
 then read the meter through the node, without a P1 splitter.
 
 Turn it on in **Meter input** with **Repeat the meter data to a second
-device**, choose the output GPIO (21 is suggested) and save. In the
+device**, choose the output GPIO (GPIO10 on the proposed rev D stage) and save. In the
 configuration it is `"repeat-gpio"` and `"repeat-invert"` in
 [serial](#serial).
 
@@ -100,8 +100,9 @@ configuration it is `"repeat-gpio"` and `"repeat-invert"` in
 - The output never holds up reading the meter. If it can't keep up, bytes are
   dropped and counted. The input status line shows the bytes repeated and
   dropped.
-- On the ESP32-C3, GPIO21 is also the UART0 console output. When the repeater
-  uses it, log output is only on USB (J4).
+- Avoid GPIO21 on the ESP32-C3: it is the UART0 console output, and the boot
+  ROM prints its boot log there after every reset, which the second device
+  would receive as meter data.
 - The P1 port supplies at most 250 mA. If the second device also takes its
   power from the meter, the two together may exceed that: power it separately
   if you can.

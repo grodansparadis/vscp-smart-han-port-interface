@@ -74,7 +74,7 @@
     without an inverter (for example a development board wired to the meter). DSMR 4 and 5 use 115200 8N1; DSMR 2.2 and 3 use 9600 7E1.</p>
   <label class="p1-check"><input type="checkbox" id="rep-enable" />Repeat the meter data to a second device</label>
   <div class="p1-in" id="rep-opts" hidden>
-    <div><label>Repeater output GPIO<input id="rep-gpio" type="number" min="0" max="48" placeholder="21" /></label></div>
+    <div><label>Repeater output GPIO<input id="rep-gpio" type="number" min="0" max="48" placeholder="10" /></label></div>
   </div>
   <label class="p1-check" id="rep-inv-row" hidden><input type="checkbox" id="rep-invert" />Invert the repeater output</label>
   <p class="p1-help">The repeater sends every byte from the meter, unchanged and at the same speed, out on the output
@@ -228,7 +228,7 @@
     $('rep-opts').hidden = $('rep-inv-row').hidden = !$('rep-enable').checked;
   }
   $('rep-enable').onchange = function () {
-    if (this.checked && $('rep-gpio').value === '') $('rep-gpio').value = 21;
+    if (this.checked && $('rep-gpio').value === '') $('rep-gpio').value = 10;
     repShow();
   };
   function readInput() {

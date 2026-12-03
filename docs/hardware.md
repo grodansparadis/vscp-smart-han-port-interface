@@ -138,22 +138,54 @@ USB usually resets into download mode by itself, without J5.
 
 The firmware can pass the meter data on to a second P1 device (see
 [Sharing the port](p1-parser.md#sharing-the-port-with-a-second-device)).
-Board revision C has **no output stage** for this. To add one, mirror the input
-stage:
+Board revision C has **no output stage** for this. Below is the proposed
+stage for **revision D**: a mirror of the input stage, with a second RJ12
+socket.
 
-| Part | Connection |
-| ---- | ---------- |
-| NPN transistor (BC847 or similar) | Emitter to GND, collector to the data pin (5) of the second device's RJ12 socket |
-| Base resistor, about 4.7 kΩ | From the repeater GPIO (for example GPIO21, which is free on rev C) to the base |
-| GND | To pins 3 and 6 of the second device's socket |
-| Data request (pin 2) | Not needed: this board always sends |
+### Proposed circuit (rev D)
 
-The second device pulls the data line up itself, as it would on a meter.
-With this stage, leave **Invert the repeater output** off: the ESP32's idle
-high turns the transistor on, which gives the low idle level of a P1 line.
+```
+                    +3V3
+                     |
+                    [R12]  10 kΩ  keeps Q2 on while the ESP32 resets
+                     |
+ U1 GPIO10 ----------+----[R11]----+         J6  RJ12 6P6C (to the second device)
+ (pad 10)                  4.7 kΩ  |            1  +5V  ---- JP1 (solder jumper, open) ---- +5V
+                                   |  |C        2  REQ       not connected
+                                   +--|  Q2     3  Data GND --------------------------------- GND
+                                  B   |  BC847  4  NC
+                                      |E        5  Data  ------------------------------------ Q2 collector
+                                      |         6  GND  ------------------------------------- GND
+                                     GND
+```
 
-Only connect +5 V (pin 1) to the second device if the meter can supply both
-within its 250 mA. A second device with its own power supply is safer.
+| Ref | Part | Function |
+| --- | ---- | -------- |
+| Q2 | BC847, SOT-23 (same as Q1) | Open collector output, inverts the 3.3 V UART signal to P1 logic |
+| R11 | 4.7 kΩ, 0805 | Base resistor, about 0.55 mA base current |
+| R12 | 10 kΩ, 0805 | Pull-up on GPIO10. Holds Q2 on (line low, the P1 idle level) while the ESP32 resets or boots, so the second device doesn't see a long "break" |
+| J6 | RJ12 6P6C socket, or a 6-pin header like J1 | Connector for the second device |
+| JP1 | Solder jumper, open by default | Passes the meter's +5 V on to the second device. Close it only if both devices together stay within the meter's 250 mA |
+
+**How it works.** The second device has its own pull-up on the data line, as
+it would on a meter. The ESP32's UART idles high, which turns Q2 on and pulls
+the line low: that is the idle level of a P1 line, the same as the meter's.
+Each start bit turns Q2 off and the line goes high. So the firmware setting
+**Invert the repeater output** stays **off** with this stage, and
+`repeat-gpio` is **10**.
+
+**Why GPIO10 and not GPIO21.** GPIO21 is free on rev C but it is the
+ESP32-C3's UART0 TX: the boot ROM prints its boot log there after every
+reset, and the second device would receive that as meter data. GPIO10 has no
+boot, strapping or JTAG function. GPIO3 is a second choice.
+
+**Data request (pin 2).** Left unconnected: this board's meter port always
+sends (REQ is tied high on J1), so the second device's request makes no
+difference. Route it to a test pad if you want the option of reading it later.
+
+**Layout.** Place Q2, R11 and R12 close to J6. The output carries the same
+115200 baud signal as the input, so no special routing is needed. Keep the
+data line away from the module's antenna end like the other connectors.
 
 ## Opening the design in KiCad
 
