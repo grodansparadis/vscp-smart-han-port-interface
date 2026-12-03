@@ -71,7 +71,7 @@
   <label class="p1-check"><input type="checkbox" id="in-invert" />Invert the meter input</label>
   <p class="p1-help">P1 data is sent with <b>inverted</b> logic. Boards that invert it in hardware (the HAN board,
     with transistor Q1) need this <b>off</b>. Turn it <b>on</b> if the data line goes straight to the ESP32
-    (for example with R10 fitted instead of Q1). DSMR 4 and 5 use 115200 8N1; DSMR 2.2 and 3 use 9600 7E1.</p>
+    without an inverter (for example a development board wired to the meter). DSMR 4 and 5 use 115200 8N1; DSMR 2.2 and 3 use 9600 7E1.</p>
   <div class="p1-btns">
     <button type="button" class="bgrn" id="in-save">Save input settings</button>
   </div>

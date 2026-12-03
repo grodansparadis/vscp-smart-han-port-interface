@@ -63,8 +63,8 @@ high, the opposite of a normal UART. Something has to invert it once:
 
 | Board | Invert the meter input |
 | ----- | ---------------------- |
-| HAN board with transistor Q1 (default) | **Off**: Q1 inverts the signal |
-| Data line straight to the ESP32 (R10 fitted, Q1 not fitted, or another board without an inverter) | **On**: the ESP32's UART inverts the signal |
+| HAN board (transistor Q1 inverts the signal) | **Off** |
+| Data line straight to the ESP32, for example a development board wired to the meter | **On**: the ESP32's UART inverts the signal |
 
 The inversion is done in the ESP32's UART hardware, so it costs no CPU time.
 
