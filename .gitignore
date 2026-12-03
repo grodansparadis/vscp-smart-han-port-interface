@@ -64,3 +64,6 @@ kicad/lib/
 kicad/~*.lck
 kicad/_autosave-*
 kicad/*.bak
+
+# KiCad local history (KiCad keeps it as its own git repository)
+kicad/.history/
