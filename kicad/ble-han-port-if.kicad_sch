@@ -8611,7 +8611,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://recom-power.com/en/products/switching-regulators/switching-regulators-sip/rec-p-R-783.3-0.5.html?1"
+		(property "Datasheet" "https://recom-power.com/pdf/Innoline/R-78B-1.0.pdf"
 			(at 130.81 151.13 0)
 			(hide yes)
 			(show_name no)
