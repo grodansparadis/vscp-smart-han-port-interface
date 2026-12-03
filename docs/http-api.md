@@ -90,7 +90,7 @@ current local year and month.
 ```json
 {"running":true,"telegrams":1734,"nocrc":0,"crc-errors":2,"overflows":0,"events":4524,
  "age":640,"header":"ELL5\\253833635_A","last-error":"","telegram":"/ELL5\\253833635_A\r\n\r\n0-0:1.0.0(…",
- "input-bytes":1220480,"input-telegrams":1734,"stored":false,"rx-gpio":20,"baudrate":115200,
+ "input-bytes":1220480,"input-telegrams":1734,"input-hdlc-frames":0,"stored":false,"rx-gpio":20,"baudrate":115200,
  "bits":8,"parity":"N","stopbits":1,"rx-invert":false,
  "guid":"FF:FF:FF:FF:FF:FF:FF:FE:A1:B2:C3:D4:E5:F6:00:00","items":26,"alarms":0}
 ```
@@ -100,6 +100,7 @@ current local year and month.
 | `telegrams` | Good telegrams since start |
 | `nocrc` | Of those, telegrams without CRC (DSMR < 4) |
 | `crc-errors`, `overflows` | Dropped telegrams |
+| `input-hdlc-frames` | Binary HDLC frame starts (`7E Ax`) seen in the same period. Frames without telegrams mean the meter sends DLMS/COSEM instead of ASCII P1 |
 | `input-bytes`, `input-telegrams` | Bytes and good telegrams since the input was last set up (start or a change of the serial settings). Bytes without telegrams usually means wrong polarity or speed |
 | `rx-gpio`, `baudrate`, `bits`, `parity`, `stopbits`, `rx-invert` | Meter input settings in use |
 | `guid` | Node GUID. Item events use it with the last byte set to the item's `guid-lsb` |

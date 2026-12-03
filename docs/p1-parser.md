@@ -70,7 +70,9 @@ The inversion is done in the ESP32's UART hardware, so it costs no CPU time.
 
 When the input is set up, the node starts counting received bytes and
 telegrams from zero. If data arrives (more than 2 KB) but no telegram is
-recognised, the page shows a hint to toggle the inversion. Wrong polarity
+recognised, the page shows a hint to toggle the inversion. If the data
+contains binary HDLC frames (the DLMS/COSEM format some meters send instead of
+ASCII), the page says so instead: changing inversion or speed won't help then. Wrong polarity
 usually shows up as bytes without telegrams, or as CRC errors. If toggling
 doesn't help, check the speed and format: DSMR 4 and 5 use 115200 8N1, DSMR 2.2
 and 3 use 9600 7E1.
@@ -231,6 +233,7 @@ differ where the driver's are wrong:
 | Symptom | Check |
 | ------- | ----- |
 | Telegrams stay at 0, the page says no data | Is the HAN port activated by the grid company? Is the cable plugged in? Is the RX GPIO right? |
+| Telegrams stay at 0, the page says the meter sends binary HDLC frames | The meter sends DLMS/COSEM (for example some Aidon meters in Sweden), which the node does not read. Ask the grid company to switch the port to ASCII P1 |
 | Telegrams stay at 0, the page says data is arriving | The signal is probably inverted. Toggle **Invert the meter input** and save. Then check speed and format |
 | Many CRC errors, no telegrams | The signal is probably inverted. Toggle **Invert the meter input** and save |
 | Occasional CRC errors | Cable length or noise. A few per day are harmless; bad telegrams are dropped |

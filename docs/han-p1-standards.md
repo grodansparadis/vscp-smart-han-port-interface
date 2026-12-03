@@ -119,6 +119,15 @@ try 7N1.
   meters) also offer the Norwegian **HAN-NVE** M-Bus format on an RJ45 socket,
   or let you choose the format when you activate the port. RJ12 usually means
   P1, RJ45 usually means M-Bus. Choose **P1** for this node.
+- **Binary format on RJ12:** some Aidon meters (6442SE, 653X, for example at
+  Tekniska Verken) send binary DLMS/COSEM in HDLC frames on the RJ12 port,
+  following version 1.2 of the recommendation, instead of ASCII telegrams.
+  The node does not read this format. It recognises it, and the HAN P1 Parser
+  page says so. Ask the grid company to switch the port to ASCII P1.
+- **Look-alike meter with M-Bus:** the KAIFA MA304H4**D** has an M-Bus port,
+  unlike the MA304H4**E**, which has P1. M-Bus has about **27 V on pin 1**
+  instead of 5 V. **Never connect this node to it:** pin 1 feeds the board's
+  +5 V rail directly and will damage it.
 
 ### Finland
 
@@ -131,7 +140,8 @@ try 7N1.
 - **Encryption:** None.
 - **Special:** Aidon ports have overcurrent protection (about 280 mA) that
   switches the port off and retries ("hiccup" mode) when a reader draws too
-  much current.
+  much current. A large capacitor on the reader's 5 V input can trip it at
+  power-up: don't fit the optional C6 on this board unless it is needed.
 
 ### Norway
 

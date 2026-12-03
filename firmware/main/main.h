@@ -37,12 +37,23 @@
 
 #include "vscp.h"
 
-// LED defintitions
-// Devboard pins: LED on GPIO2, button on GPIO0 (BOOT).
-// NOTE: production HAN P1 board wires LEDs to IO0/IO1, but IO1 is UART0 TX,
-// so using those pins kills the serial console after LED init.
-#define LED_WIFI_GPIO 2
-#define LED_STATUS_GPIO    4
+// LED and button pins, chosen by target
+#include "sdkconfig.h"
+#if CONFIG_IDF_TARGET_ESP32C3
+// HAN P1 board (ESP32-C3-WROOM-02), rev C: two-colour LED on J3 with LED A on
+// GPIO0 and LED B on GPIO1 (free on the C3: UART0 is GPIO20/21 and the 32 kHz
+// crystal is not used). Button input is GPIO9, the Boot jumper J5 (pulled up
+// by R10, shorted to GND = pressed).
+#define LED_WIFI_GPIO   0
+#define LED_STATUS_GPIO 1
+#define BUTTON_GPIO     9
+#else
+// ESP32 development board: LEDs on GPIO2/GPIO4, button on GPIO0 (BOOT).
+// GPIO0/GPIO1 can't be used for LEDs here: GPIO1 is UART0 TX (console).
+#define LED_WIFI_GPIO   2
+#define LED_STATUS_GPIO 4
+#define BUTTON_GPIO     0
+#endif
 
 #define GPIO_OUTPUT_PIN_SEL    ((1ULL << LED_WIFI_GPIO) | (1ULL << LED_STATUS_GPIO))
 

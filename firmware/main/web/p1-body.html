@@ -281,7 +281,11 @@
         $('p1-in').textContent = 'GPIO' + s['rx-gpio'] + ', ' + s.baudrate + ' ' + s.bits + s.parity + s.stopbits +
           (s['rx-invert'] ? ', inverted' : ', not inverted');
         var hint = '';
-        if (s['input-telegrams'] === 0 && s['input-bytes'] >= 2048)
+        if (s['input-telegrams'] === 0 && s['input-hdlc-frames'] >= 3)
+          hint = 'The meter sends binary HDLC frames (DLMS/COSEM), not ASCII P1 telegrams. This node only reads ' +
+                 'ASCII P1, and changing the inversion or speed will not help. Ask your grid company to switch the ' +
+                 'port to the ASCII P1 format (some Aidon meters in Sweden send the binary format).';
+        else if (s['input-telegrams'] === 0 && s['input-bytes'] >= 2048)
           hint = 'Data is arriving (' + s['input-bytes'] + ' bytes) but no telegram has been recognised with these ' +
                  'settings. Try toggling "Invert the meter input", then check the speed and format.';
         else if (s['input-bytes'] === 0 && s.age < 0)

@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261203 | akhe | Warnings about M-Bus ports (27 V) and input capacitance (C6), binary HDLC format detection |
 | 261203 | akhe | Hardware page updated for board revision C: GPIO9 pull-up and Boot jumper, RXD fix, connectors, power, strapping pins and flashing |
 | 261203 | akhe | Moved to the standard VSCP docsify layout. Added node GUID, meter input inversion, power sensing, device functionality and P1/HAN by country. BLE advertising note moved here from firmware/docs |
 | 261202 | akhe | First version: power page, HAN P1 parser, VSCP events, link client, HTTP API |

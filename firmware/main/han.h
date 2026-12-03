@@ -100,6 +100,7 @@ han_get_default_config(void);
 
   {"running":true,"telegrams":12,"nocrc":0,"crc-errors":1,"overflows":0,
    "age":850,"events":312,"input-bytes":10480,"input-telegrams":12,
+   "input-hdlc-frames":0,
    "header":"ELL5\\253833635_A","stored":false,"rx-gpio":20,"baudrate":115200,
    "bits":8,"parity":"N","stopbits":1,"rx-invert":false,
    "guid":"FF:FF:FF:FF:FF:FF:FF:FE:A1:B2:C3:D4:E5:F6:00:00",
@@ -107,7 +108,9 @@ han_get_default_config(void);
 
   input-bytes / input-telegrams count from the last time the UART was set up
   (start or a change of the serial settings). Bytes without telegrams usually
-  means wrong polarity (rx-invert) or speed.
+  means wrong polarity (rx-invert) or speed. input-hdlc-frames counts binary
+  HDLC frame starts (7E Ax) in the same period: frames without telegrams mean
+  the meter sends DLMS/COSEM instead of ASCII P1, which is not supported.
 */
 char *
 han_status_json(void);

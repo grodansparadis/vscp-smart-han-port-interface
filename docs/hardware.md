@@ -32,6 +32,12 @@ example at JLCPCB.
 
 ## HAN / P1 connector
 
+!> Connect the board only to a **P1** port (5 V on pin 1). M-Bus HAN ports
+carry about **27 V** on pin 1 and will damage the board: pin 1 feeds the +5 V
+rail directly. Watch out for look-alike meters, for example the KAIFA
+MA304H4**D** (M-Bus) against the MA304H4**E** (P1). See
+[P1/HAN port by country](han-p1-standards.md#sweden).
+
 The meter cable (RJ12, 6P6C) connects to the 6-pin header **J1**. Pin use
 follows DSMR 5.0.2:
 
@@ -49,9 +55,16 @@ follows DSMR 5.0.2:
 | Part | Function |
 | ---- | -------- |
 | U2, Recom R-78B3.3-1.0 | Switching regulator, +5 V from the meter to +3.3 V |
-| C2 (10 µF) | +5 V input |
+| C2 (10 µF, 50 V) | +5 V input |
 | C3, C4, C5 (0.1 µF, 10 µF, 1 µF) | +3.3 V decoupling |
-| C6 | Optional reservoir capacitor, 100–220 µF. Fit it if the meter's +5 V supply sags when WiFi transmits |
+| C6 | Optional reservoir capacitor, not fitted by default. See below |
+
+The P1 port supplies at most **250 mA** at 5 V, and some meters switch the port
+off above that (Aidon meters at about 280 mA). Charging a large capacitor at
+power-up draws a current surge that can trip this limit, so the board may then
+fail to start from cold. Build the board **without C6** first. Fit C6 only if
+the node restarts when WiFi transmits, start at the low end (about 47–100 µF)
+and check that it still starts reliably when the cable is plugged in.
 
 ## Data signal
 
@@ -86,8 +99,8 @@ so use the USB serial port (J4) for log output.
 | **J3** Two-colour LED, common cathode | 1 LED A (via R4, 470 Ω), 2 GND, 3 LED B (via R5, 470 Ω) | LED A on GPIO0, LED B on GPIO1 |
 | **J4** Debug (USB serial and JTAG) | 1 +3.3 V, 2 D−, 3 D+, 4 GND | GPIO18/GPIO19 through R6/R7 (27 Ω). Do not connect USB VBUS (5 V) to pin 1 |
 
-?> The current firmware drives its LEDs on GPIO2 and GPIO4 (development
-board), not on GPIO0/GPIO1. See [Device functionality](device-functionality.md#leds-and-button).
+The firmware drives LED A as the WiFi LED and LED B as the status LED, and
+reads J5 as its button. See [Device functionality](device-functionality.md#leds-and-button).
 
 ### Strapping pins
 

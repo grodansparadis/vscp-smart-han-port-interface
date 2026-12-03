@@ -240,15 +240,16 @@ and firmware upgrades.
 
 ## LEDs and button
 
-| Item | Current firmware |
-| ---- | ---------------- |
-| WiFi LED | Blinks the *connecting* pattern from start |
-| Status LED | Blinks the *factory reset* pattern from start |
-| Button (GPIO0, BOOT) | Created, but has no action yet. Holding it while resetting starts the ROM download mode |
+The pins depend on the chip the firmware is built for:
 
-?> The firmware drives the LEDs on GPIO2 and GPIO4 (development board). On the
-HAN board the LEDs are on GPIO0 and GPIO1. LED status patterns are not
-finished yet.
+| Item | HAN board (ESP32-C3) | ESP32 development board | Current firmware |
+| ---- | -------------------- | ----------------------- | ---------------- |
+| WiFi LED | GPIO0 (LED A on J3) | GPIO2 | Blinks the *connecting* pattern from start |
+| Status LED | GPIO1 (LED B on J3) | GPIO4 | Blinks the *factory reset* pattern from start |
+| Button | GPIO9 (Boot jumper J5) | GPIO0 (BOOT) | Created, but has no action yet. Held (shorted) while resetting, it starts the ROM download mode |
+
+?> LED status patterns are not finished yet. Build for the HAN board with
+`idf.py set-target esp32c3`: the pins are chosen from the target.
 
 ## Defaults
 

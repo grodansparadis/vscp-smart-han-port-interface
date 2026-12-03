@@ -59,6 +59,7 @@
 #include "han.h"
 
 #define TAG "han"
+#define HAN_HDLC_MIN_FRAMES 3 // HDLC frame starts before the binary format is reported
 
 #define HAN_UART        UART_NUM_1
 #define HAN_RX_BUF      4096
@@ -140,6 +141,7 @@ static struct {
   uint32_t events;
   uint32_t in_bytes;     // Bytes received since the input was (re)configured
   uint32_t in_telegrams; // Good telegrams since the input was (re)configured
+  uint32_t in_hdlc;      // HDLC frame starts (7E Ax) since the input was (re)configured
   int64_t last_ms; // esp_timer ms of last good telegram, -1 = none
   char header[48];
   char last_error[96];
@@ -895,6 +897,7 @@ uart_setup(void)
   if (pdTRUE == xSemaphoreTake(s_stat_mutex, pdMS_TO_TICKS(50))) {
     s_stat.in_bytes     = 0;
     s_stat.in_telegrams = 0;
+    s_stat.in_hdlc      = 0;
     xSemaphoreGive(s_stat_mutex);
   }
   return true;
@@ -904,14 +907,18 @@ static void
 han_task(void *pvParameters)
 {
   uint8_t buf[128];
-  bool uart_ok     = false;
-  bool invalidated = true;
+  bool uart_ok       = false;
+  bool invalidated   = true;
+  uint8_t prev       = 0;     // Last byte of the previous read, for 7E Ax across reads
+  bool hdlc_reported = false; // Binary format warning logged since the input was set up
 
   while (true) {
 
     if (s_reconfigure) {
       s_reconfigure = false;
       uart_ok       = uart_setup();
+      prev          = 0;
+      hdlc_reported = false;
     }
 
     if (!uart_ok) {
@@ -920,9 +927,30 @@ han_task(void *pvParameters)
     }
 
     int n = uart_read_bytes(HAN_UART, buf, sizeof(buf), pdMS_TO_TICKS(200));
-    if ((n > 0) && (pdTRUE == xSemaphoreTake(s_stat_mutex, pdMS_TO_TICKS(50)))) {
-      s_stat.in_bytes += (uint32_t) n;
-      xSemaphoreGive(s_stat_mutex);
+    if (n > 0) {
+      // Some meters (e.g. Aidon 6442SE/653X in Sweden) send binary DLMS/COSEM
+      // in HDLC frames instead of ASCII telegrams. Each frame starts with the
+      // flag 0x7E followed by the frame format byte 0xAx. '~' (0x7E) does not
+      // occur in ASCII telegrams, so this tells the user why nothing is parsed.
+      uint32_t hdlc = 0;
+      for (int i = 0; i < n; i++) {
+        if ((0x7E == prev) && (0xA0 == (buf[i] & 0xF0))) {
+          hdlc++;
+        }
+        prev = buf[i];
+      }
+      if (pdTRUE == xSemaphoreTake(s_stat_mutex, pdMS_TO_TICKS(50))) {
+        s_stat.in_bytes += (uint32_t) n;
+        s_stat.in_hdlc += hdlc;
+        bool warn = !hdlc_reported && (s_stat.in_hdlc >= HAN_HDLC_MIN_FRAMES) && (0 == s_stat.in_telegrams);
+        xSemaphoreGive(s_stat_mutex);
+        if (warn) {
+          hdlc_reported = true;
+          ESP_LOGW(TAG,
+                   "The meter sends binary HDLC frames (DLMS/COSEM), not ASCII P1 telegrams. "
+                   "This format is not supported: ask the grid company to switch the port to ASCII P1.");
+        }
+      }
     }
     for (int i = 0; i < n; i++) {
       p1_result_t r = p1_parser_feed(&s_parser, buf[i]);
@@ -1099,6 +1127,7 @@ han_status_json(void)
     cJSON_AddNumberToObject(root, "events", s_stat.events);
     cJSON_AddNumberToObject(root, "input-bytes", s_stat.in_bytes);
     cJSON_AddNumberToObject(root, "input-telegrams", s_stat.in_telegrams);
+    cJSON_AddNumberToObject(root, "input-hdlc-frames", s_stat.in_hdlc);
     cJSON_AddNumberToObject(root, "age", (s_stat.last_ms < 0) ? -1 : (double) (now - s_stat.last_ms));
     cJSON_AddStringToObject(root, "header", s_stat.header);
     cJSON_AddStringToObject(root, "last-error", s_stat.last_error);

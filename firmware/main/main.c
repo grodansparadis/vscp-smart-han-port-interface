@@ -1873,7 +1873,7 @@ app_main(void)
   // create gpio button
   const button_config_t btn_cfg           = { 0 };
   const button_gpio_config_t btn_gpio_cfg = {
-    .gpio_num     = 0,
+    .gpio_num     = BUTTON_GPIO,
     .active_level = 0,
   };
   button_handle_t gpio_btn = NULL;
