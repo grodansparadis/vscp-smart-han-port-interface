@@ -146,9 +146,9 @@ multicast, websockets) are counted. The node does not act on them yet.
 | VSCP link server | **On** | TCP 9598 | VSCP link protocol for clients such as VSCP Works. Login `vscp` / `secret`. Up to 2 connections at a time. Clients can send and read events, use a receive loop, set filters and masks, and read statistics and node information |
 | VSCP link client | Off | 9598 | The node connects to a remote VSCP server, logs in and sends its events there. Can also fetch events. See [VSCP link client](link-client.md) |
 | MQTT | Off | 1883 | See [MQTT](#mqtt) |
-| Multicast | Off | UDP 9598, group `224.0.23.158` | VSCP multicast frames, TTL 10, optional AES encryption, heartbeat every 60 s |
-| UDP | Off | UDP 33333 | VSCP UDP frames, send and receive switched on separately, default broadcast `255.255.255.255`, optional encryption |
-| Websockets | Off | TCP 8884 | VSCP websocket protocols `/ws1` (text) and `/ws2` (JSON), login `vscp` / `secret`. If the port is set to the web port, the endpoints are served by the web server |
+| Multicast | Off | UDP 9598, group `224.0.23.158` | VSCP multicast frames, TTL 10, AES encryption (on by default), heartbeat every 60 s |
+| UDP | Off | UDP 33333 | VSCP UDP frames, send and receive switched on separately, default broadcast `255.255.255.255`, AES encryption (on by default) |
+| Websockets | Off | TCP 8884 | VSCP websocket protocols `/ws1` (text) and `/ws2` (JSON), login `vscp` / `secret`, credentials encrypted with the security key (AES-128, -192 or -256 by key length). If the port is set to the web port, the endpoints are served by the web server |
 
 ### MQTT
 
@@ -176,10 +176,47 @@ Topics can contain these tags:
 
 ### Encryption
 
-UDP and multicast frames can be encrypted with AES using the node's 16-byte
-security key (**Configuration → Module**). The key and the encryption level
-must match on the receiving side. The multicast heartbeat is always sent
-unencrypted.
+UDP and multicast frames are encrypted by default, using the node's security
+key and the **Encryption level** set under **Configuration → Module**:
+
+| Encryption level | Security key | Default |
+| ---------------- | ------------ | ------- |
+| None | Not used: UDP and multicast are sent unencrypted | |
+| AES-128 | 16 bytes, written as 32 hex digits | Yes, with the VSCP default key |
+| AES-192 | 24 bytes, 48 hex digits | |
+| AES-256 | 32 bytes, 64 hex digits | |
+
+Each transport's page also has an **Enable Encryption** box (on by default)
+to turn encryption off for that transport. Receivers must use the same key.
+
+- The key must have the length the level needs. The Module page doesn't
+  save a key and level that don't match, and says what is wrong. If they
+  don't match after restoring a backup, the node doesn't send UDP and
+  multicast events at all, rather than sending them unencrypted, and logs
+  why.
+- An encrypted frame is the frame type byte (not encrypted; its low four
+  bits give the level: 1, 2 or 3), then the rest of the frame encrypted with
+  AES-CBC and PKCS#7 padding, then the 16-byte IV. Each frame gets a new
+  random IV.
+- The multicast heartbeat is always sent unencrypted, so other devices can
+  find the node.
+- Received UDP and multicast frames are decrypted according to their type
+  byte, with the same key.
+- **Websockets** use the same key. The login (`AUTH`) is always encrypted,
+  with the AES variant of the key's length: AES-128 for a 16-byte key,
+  AES-192 for 24 bytes, AES-256 for 32 bytes, whatever the encryption level.
+  The client must encrypt the credentials the same way.
+- **ws1 binary frames** follow the client: once a client sends an encrypted
+  binary frame, the node encrypts its replies and the events it sends to
+  that client the same way, until the client sends an unencrypted frame.
+  The AES variant (in the low four bits of the type byte) must be the one
+  of the key's length; other frames are rejected.
+
+!> The default key is the same on every VSCP device. Set your own key under
+**Configuration → Module**, and the same key on the receivers.
+
+An example receiver in Python, with decryption, is in the
+[load shedding example](examples.md#_3-receivers).
 
 ## Power sensing
 
@@ -261,10 +298,10 @@ The pins depend on the chip the firmware is built for:
 | VSCP link server | On, port 9598, `vscp` / `secret` |
 | VSCP link client | Off, port 9598, `admin` / `secret` |
 | MQTT | Off |
-| Multicast | Off, `224.0.23.158:9598`, heartbeat on |
-| UDP | Off, `255.255.255.255:33333` |
+| Multicast | Off, `224.0.23.158:9598`, encryption on, heartbeat on |
+| UDP | Off, `255.255.255.255:33333`, encryption on |
 | Websockets | Off, port 8884, `vscp` / `secret` |
-| Encryption | None |
+| Encryption level (Module page) | AES-128, with the VSCP default key |
 | Time server | `pool.ntp.org` |
 | Time zone | `CET-1CEST,M3.5.0,M10.5.0/3` |
 

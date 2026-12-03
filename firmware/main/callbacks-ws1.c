@@ -111,8 +111,8 @@ vscp_ws1_callback_generate_sid(vscp_ws_connection_context_t *pctx, uint8_t *sid,
 const uint8_t *
 vscp_ws1_callback_get_primary_key(vscp_ws_connection_context_t *pctx)
 {
-  // Return a pointer to the encryption key. If the key is larger on ths system
-  // only the first 16 bytes will be used as the 128 bit key for encryption.
+  // The security key: 16, 24 or 32 bytes (AES-128, -192 or -256). Encrypted
+  // binary frames name their AES variant in the type byte.
   return g_persistent.pmk;
 }
 
@@ -187,9 +187,10 @@ vscp_ws1_callback_validate_user(vscp_ws_connection_context_t *pctx,
 
   ESP_LOGI(TAG, "Validating user with encrypted credentials crypto_len=%d", crypto_len);
 
-  // Decrypt the credentials using the session ID as the IV and the pre-shared key
+  // Decrypt the credentials using the session ID as the IV and the pre-shared
+  // key, with the AES variant of the key's length (16, 24 or 32 bytes)
   if (VSCP_ERROR_SUCCESS !=
-      (rv = vscp_fwhlp_decryptFrame(encbuf, pcrypt, crypto_len, g_persistent.pmk, psid, VSCP_HLO_ENCRYPTION_AES128))) {
+      (rv = vscp_fwhlp_decryptFrame(encbuf, pcrypt, crypto_len, g_persistent.pmk, psid, node_key_encryption()))) {
     ESP_LOGE(TAG, "Failed to decrypt credentials with error %d", rv);
     secure_zero(encbuf, sizeof(encbuf));
     return rv;

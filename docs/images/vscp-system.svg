@@ -1,0 +1,56 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 930 430' width='930' height='430' font-family='Helvetica, Arial, sans-serif'>
+<title>The HAN port interface in a VSCP system</title>
+<defs><marker id='ai' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2d3a'/></marker><marker id='ag' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2e9e6b'/></marker><marker id='ab' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2f6fb0'/></marker><marker id='ar' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c0392b'/></marker><marker id='aa' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c27c0e'/></marker><marker id='am' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#5b6b7a'/></marker><marker id='ap' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#7a4fb0'/></marker></defs>
+<rect x='1' y='1' width='928' height='428' rx='10' fill='#ffffff' stroke='#d0d7de'/>
+<rect x='20' y='160' width='130' height='90' rx='8' fill='#f1f4f7' stroke='#8a99a8' stroke-width='1.6'/>
+<text x='85.0' y='192.0' font-size='15' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Electricity</text>
+<text x='85.0' y='211.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>meter</text>
+<text x='85.0' y='230.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>HAN / P1 port</text>
+<polyline points='150,205 205,205' fill='none' stroke='#1f2d3a' stroke-width='1.8' marker-end='url(#ai)'/>
+<text x='178' y='196' font-size='12' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>P1</text>
+<rect x='205' y='130' width='190' height='150' rx='8' fill='#e6f5ee' stroke='#2e9e6b' stroke-width='1.6'/>
+<text x='300.0' y='183.0' font-size='15' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>HAN port interface</text>
+<text x='300.0' y='202.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>reads telegrams</text>
+<text x='300.0' y='221.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>measurements</text>
+<text x='300.0' y='240.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>alarms, power sensing</text>
+<text x='300' y='300' font-size='12' fill='#5b6b7a' text-anchor='middle' font-weight='normal' font-style='italic'>one GUID, events out</text>
+<polyline points='395,205 440,205 440,78 480,78' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='480' y='60' width='180' height='36' rx='6' fill='#e8f0fa' stroke='#2f6fb0' stroke-width='1.6'/>
+<text x='570' y='83' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>VSCP link (TCP 9598)</text>
+<polyline points='395,205 440,205 440,130 480,130' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='480' y='112' width='180' height='36' rx='6' fill='#e8f0fa' stroke='#2f6fb0' stroke-width='1.6'/>
+<text x='570' y='135' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>MQTT</text>
+<polyline points='395,205 440,205 440,182 480,182' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='480' y='164' width='180' height='36' rx='6' fill='#e8f0fa' stroke='#2f6fb0' stroke-width='1.6'/>
+<text x='570' y='187' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>Multicast 224.0.23.158</text>
+<polyline points='395,205 440,205 440,234 480,234' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='480' y='216' width='180' height='36' rx='6' fill='#e8f0fa' stroke='#2f6fb0' stroke-width='1.6'/>
+<text x='570' y='239' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>UDP</text>
+<polyline points='395,205 440,205 440,286 480,286' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='480' y='268' width='180' height='36' rx='6' fill='#e8f0fa' stroke='#2f6fb0' stroke-width='1.6'/>
+<text x='570' y='291' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>Websockets</text>
+<polyline points='395,205 440,205 440,338 480,338' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='480' y='320' width='180' height='36' rx='6' fill='#e8f0fa' stroke='#2f6fb0' stroke-width='1.6'/>
+<text x='570' y='343' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>Web pages, HTTP API</text>
+<polyline points='660,78 690,78 690,74 715,74' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='715' y='52' width='200' height='50' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='815' y='73' font-size='12.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>VSCP daemon, VSCP Works</text>
+<text x='815' y='91' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>log, graph, automate</text>
+<polyline points='660,130 690,130 690,134 715,134' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='715' y='112' width='200' height='50' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='815' y='133' font-size='12.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Home Assistant, Node-RED</text>
+<text x='815' y='151' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>via an MQTT broker</text>
+<polyline points='660,182 690,182 690,194 715,194' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='715' y='172' width='200' height='50' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='815' y='193' font-size='12.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Other VSCP nodes on the LAN</text>
+<text x='815' y='211' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>relays, heaters, chargers</text>
+<polyline points='660,234 690,234 690,254 715,254' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='715' y='232' width='200' height='50' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='815' y='253' font-size='12.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Your own scripts</text>
+<text x='815' y='271' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>UDP, websockets</text>
+<polyline points='660,338 690,338 690,322 715,322' fill='none' stroke='#8a99a8' stroke-width='1.4' marker-end='url(#am)'/>
+<rect x='715' y='300' width='200' height='50' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='815' y='321' font-size='12.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Browser</text>
+<text x='815' y='339' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>power page, configuration</text>
+<text x='465' y='400' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>The node sends every event on every enabled transport. Receivers choose what they act on.</text>
+</svg>

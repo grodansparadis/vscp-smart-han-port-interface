@@ -108,6 +108,7 @@ vscp_ws2_callback_generate_sid(vscp_ws_connection_context_t *pctx, uint8_t *sid,
 const uint8_t *
 vscp_ws2_callback_get_key(vscp_ws_connection_context_t *pctx)
 {
+  // The security key: 16, 24 or 32 bytes, see node_key_encryption()
   return g_persistent.pmk;
 }
 

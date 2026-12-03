@@ -129,7 +129,7 @@ node_persistent_config_t g_persistent = {
   .nodeSubzone = DEFAULT_MODULE_SUBZONE,
   .guid        = { 0 }, // Default GUID is constructed from MAC address
   .bootCnt     = 0,
-  .pmkLen      = 16,                       // AES128 (for future use)
+  .pmkLen      = 16,                       // Key length in bytes: 16, 24 or 32
   .pmk         = { 0 },                    // Default key is all nills
   .encryptLvl  = DEFAULT_ENCRYPTION_LEVEL, // 0 = none, 1 = AES128, 2 = AES192, 3 = AES256
 
@@ -310,6 +310,47 @@ node_guid_default(uint8_t *guid)
   memset(guid, 0xff, 7);
   guid[7] = 0xfe;
   esp_efuse_mac_get_default(guid + 8); // 6 bytes, guid[14..15] stay 0
+}
+
+size_t
+node_key_len(uint8_t level)
+{
+  switch (level) {
+    case VSCP_ENCRYPTION_AES128:
+      return 16;
+    case VSCP_ENCRYPTION_AES192:
+      return 24;
+    case VSCP_ENCRYPTION_AES256:
+      return 32;
+    default:
+      return 0;
+  }
+}
+
+uint8_t
+node_key_encryption(void)
+{
+  switch (g_persistent.pmkLen) {
+    case 24:
+      return VSCP_ENCRYPTION_AES192;
+    case 32:
+      return VSCP_ENCRYPTION_AES256;
+    default:
+      return VSCP_ENCRYPTION_AES128;
+  }
+}
+
+int
+node_frame_encryption(bool enabled)
+{
+  if (!enabled || (VSCP_ENCRYPTION_NONE == g_persistent.encryptLvl)) {
+    return VSCP_ENCRYPTION_NONE;
+  }
+  size_t need = node_key_len(g_persistent.encryptLvl);
+  if ((0 == need) || (need != g_persistent.pmkLen)) {
+    return -1;
+  }
+  return g_persistent.encryptLvl;
 }
 
 const char *
@@ -658,18 +699,24 @@ initPersistentStorage(void)
     }
   }
 
-  // Primary key pmk
-  length = 16;
+  // Primary key pmk: 16, 24 or 32 bytes, its length is the length of the blob
+  length = sizeof(g_persistent.pmk);
   rv     = nvs_get_blob(g_nvsHandle, "pmk", g_persistent.pmk, &length);
+  if ((ESP_OK == rv) && (16 != length) && (24 != length) && (32 != length)) {
+    ESP_LOGE(TAG, "Primary key in nvs has a bad length (%u), using the default key", (unsigned) length);
+    rv = ESP_ERR_NVS_NOT_FOUND;
+  }
   switch (rv) {
     case ESP_OK:
-      ESP_LOGI(TAG, "Primary key: xxxxxxxxx reading from nvs");
+      g_persistent.pmkLen = (uint8_t) length;
+      ESP_LOGI(TAG, "Primary key: %u bytes, read from nvs", (unsigned) length);
       break;
 
     case ESP_ERR_NVS_NOT_FOUND:
       ESP_LOGI(TAG, "Primary key not found in nvs, writing default\n");
-      memset(g_persistent.pmk, 0, 16);
-      if (-1 != vscp_fwhlp_hex2bin(g_persistent.pmk, DEFAULT_KEY_LEN, VSCP_DEFAULT_KEY16)) {
+      memset(g_persistent.pmk, 0, sizeof(g_persistent.pmk));
+      g_persistent.pmkLen = 16;
+      if (-1 != vscp_fwhlp_hex2bin(g_persistent.pmk, 16, VSCP_DEFAULT_KEY16)) {
         rv = nvs_set_blob(g_nvsHandle, "pmk", g_persistent.pmk, 16);
         if (rv != ESP_OK) {
           ESP_LOGE(TAG, "Failed to write primary key to nvs!");

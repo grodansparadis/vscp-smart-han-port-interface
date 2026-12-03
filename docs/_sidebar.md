@@ -1,4 +1,5 @@
 * [Introduction](./README.md)
+* [What is VSCP](./vscp.md)
 * [Getting Started](./getting-started.md)
 * [Hardware](./hardware.md)
 * [Functionality](./device-functionality.md)
@@ -8,6 +9,7 @@
   * [HAN P1 parser](./p1-parser.md)
   * [Power sensing](./power-sensing.md)
   * [VSCP link client](./link-client.md)
+  * [Examples: alarms and load shedding](./examples.md)
 * Reference
   * [Events](./vscp-events.md)
   * [HTTP API](./http-api.md)

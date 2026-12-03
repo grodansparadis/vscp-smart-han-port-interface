@@ -48,6 +48,7 @@
 #include <vscp-binary.h>
 #include <esp_random.h>
 #include "vscp-ws1.h"
+#include "main.h" // node_key_encryption()
 
 #define TAG __func__
 
@@ -386,6 +387,16 @@ vscp_ws1_handle_binary_protocol_request(vscp_ws_connection_context_t *pctx, cons
       return VSCP_ERROR_INVALID_FRAME;
     }
 
+    // The AES variant must be the one the key is for (16, 24 or 32 bytes)
+    if ((pframe[0] & 0x0f) != node_key_encryption()) {
+      free(pbuf);
+      ESP_LOGE(TAG,
+               "Binary frame uses encryption %u, the security key is for %u (1 = AES-128, 2 = AES-192, 3 = AES-256)",
+               pframe[0] & 0x0f,
+               node_key_encryption());
+      return VSCP_ERROR_INVALID_FRAME;
+    }
+
     if (VSCP_ERROR_SUCCESS !=
         (rv = vscp_fwhlp_decryptFrame(
            pbuf,
@@ -405,10 +416,16 @@ vscp_ws1_handle_binary_protocol_request(vscp_ws_connection_context_t *pctx, cons
       ESP_LOGE(TAG, "Failed to determine decrypted binary frame length");
       return VSCP_ERROR_INVALID_FRAME;
     }
+
+    // Reply, and send events, with the encryption the client uses
+    pctx->encryption = pframe[0] & 0x0f;
   }
   else {
     // No encryption: copy frame as-is into pbuf
     memcpy(pbuf, pframe, len);
+
+    // The client sends unencrypted frames: so does the node
+    pctx->encryption = VSCP_ENCRYPTION_NONE;
   }
 
   // Minimum length depends on frame type

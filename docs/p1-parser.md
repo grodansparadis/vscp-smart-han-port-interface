@@ -225,10 +225,24 @@ logged once.
 | `one-shot` | `true`: send only the first time |
 | `alarm-byte`, `zone`, `subzone` | Event data, 0-255 each |
 
-An alarm is sent when its condition **becomes** true. It is sent again only
-after the condition has been false, unless `one-shot` is set. Use an `on`
-alarm and an `off` alarm with different limits to avoid repeated alarms when
-a reading moves around the limit:
+An `on` alarm and an `off` alarm with the same `variable` and `alarm-byte`
+and opposite `op` form a **pair**. A pair sends one Alarm, then one Alarm
+reset, then the next Alarm:
+
+- The Alarm is sent when the `on` condition becomes true, and not again
+  until the Alarm reset has been sent.
+- The Alarm reset is sent when the `off` condition becomes true after an
+  Alarm. Nothing is sent at startup.
+- The `off` limit must be on the normal side of the `on` limit (for `">"`,
+  not above it; for `"<"`, not below it). A configuration with overlapping
+  limits is not saved, and the error names the two alarms.
+
+Set the `off` limit a bit away from the `on` limit, so a reading that moves
+around the limit doesn't send events. An alarm without a partner is sent
+each time its condition becomes true. `one-shot` sends the alarm only once
+until the next restart or saved configuration. For a delay before the
+alarm, use [power sensing](power-sensing.md). See the
+[alarm examples](examples.md#alarms-on-meter-readings).
 
 ```json
 "alarms": [
@@ -276,7 +290,8 @@ differ where the driver's are wrong:
   not 13 (energy).
 - **Alarms.** `">"` means *reading greater than value*. Alarms are sent when
   the condition starts, not on every telegram, and `off` alarms send Alarm
-  reset.
+  reset. An `on` and `off` alarm with the same variable and alarm byte form
+  a pair: one Alarm reset per Alarm.
 - **factor** can be any number (the driver ignores non-whole numbers).
 - **Class 10** events are sent (the driver builds but does not send them).
 - **alarm-byte**, **zone** and **subzone** must be 0-255. The driver's sample

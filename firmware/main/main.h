@@ -189,7 +189,7 @@ typedef struct {
 // System defaults
 
 #define DEFAULT_NODE_NAME        "VSCP Smart meter i/f"
-#define DEFAULT_ENCRYPTION_LEVEL VSCP_ENCRYPTION_NONE // 0 = none, 1 = AES128, 2 = AES192, 3 = AES256
+#define DEFAULT_ENCRYPTION_LEVEL VSCP_ENCRYPTION_AES128 // 0 = none, 1 = AES128, 2 = AES192, 3 = AES256
 #define DEFAULT_MODULE_ZONE      0  // VSCP zone for module
 #define DEFAULT_MODULE_SUBZONE   0  // VSCP subzone for module
 
@@ -238,14 +238,14 @@ typedef struct {
 #define DEFAULT_MULTICAST_URL        "224.0.23.158"
 #define DEFAULT_MULTICAST_PORT       9598
 #define DEFAULT_MULTICAST_TTL        10
-#define DEFAULT_MULTICAST_ENCRYPTION false
+#define DEFAULT_MULTICAST_ENCRYPTION true // AES-128 with the module key
 #define DEFAULT_MULTICAST_HEARTBEAT  true
 
 #define DEFAULT_UDP_RX_ENABLE  false
 #define DEFAULT_UDP_TX_ENABLE  false
 #define DEFAULT_UDP_URL        "255.255.255.255" // Broadcast
 #define DEFAULT_UDP_PORT       33333
-#define DEFAULT_UDP_ENCRYPTION false
+#define DEFAULT_UDP_ENCRYPTION true // AES-128 with the module key
 
 #define DEFAULT_WEBSOCKETS_ENABLE   false
 #define DEFAULT_WEBSOCKETS_PORT     8884
@@ -265,9 +265,9 @@ typedef struct {
   uint8_t nodeZone;   // VSCP zone for node
   uint8_t nodeSubzone; // VSCP subzone for node
   uint8_t guid[16];   // GUID for node (default: Constructed from MAC address)
-  uint8_t encryptLvl; // Encryption level for UDP messages (0 = none, 1 = AES128, 2 = AES192, 3 = AES256)
-  uint8_t pmk[16];    // System security key for encryption (AES128)
-  uint8_t pmkLen;     // For future use, Now always 16 (AES128)
+  uint8_t encryptLvl; // Encryption for UDP and multicast (0 = none, 1 = AES128, 2 = AES192, 3 = AES256)
+  uint8_t pmk[32];    // System security key: 16 (AES128), 24 (AES192) or 32 (AES256) bytes used
+  uint8_t pmkLen;     // Length of the key in pmk: 16, 24 or 32
   uint32_t bootCnt;   // Number of restarts (not editable)
 
   // Statistics
@@ -410,6 +410,42 @@ node_guid_check(const uint8_t *guid);
  */
 bool
 node_guid_parse(uint8_t *guid, const char *str);
+
+/**
+ * @fn node_key_len
+ * @brief Key length an encryption level needs
+ *
+ * @param level VSCP_ENCRYPTION_AES128, _AES192 or _AES256
+ * @return 16, 24 or 32, or 0 for any other level
+ */
+size_t
+node_key_len(uint8_t level);
+
+/**
+ * @fn node_key_encryption
+ * @brief AES variant that fits the security key's length
+ *
+ * Used for the websocket login, which is always encrypted.
+ *
+ * @return VSCP_ENCRYPTION_AES128, _AES192 or _AES256 for a 16, 24 or 32 byte key
+ */
+uint8_t
+node_key_encryption(void);
+
+/**
+ * @fn node_frame_encryption
+ * @brief Encryption to use for a UDP or multicast frame
+ *
+ * The level from the Module page, when the transport has encryption on and
+ * the level is not None.
+ *
+ * @param enabled The transport's "Enable Encryption" setting
+ * @return VSCP_ENCRYPTION_NONE, _AES128, _AES192 or _AES256, or -1 if the
+ *         security key does not have the length the level needs (the frame
+ *         must then not be sent)
+ */
+int
+node_frame_encryption(bool enabled);
 
 /**
  * @fn validate_ws_user

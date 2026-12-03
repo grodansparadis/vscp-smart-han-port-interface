@@ -5,6 +5,8 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261203 | akhe | UDP and multicast encrypted by default, AES-128, AES-192 or AES-256 set on the Module page. Websocket login uses the AES variant of the key length, and ws1 binary replies and events are encrypted like the client's frames. P1 parser alarms: an "on" and "off" alarm with the same variable and alarm byte form a pair (one Alarm reset per Alarm) |
+| 261203 | akhe | New pages: What is VSCP, and Examples (alarms, load shedding with multicast), with diagrams |
 | 261203 | akhe | Schematic of revision C added to the hardware page |
 | 261203 | akhe | Repeater: pass the meter data on to a second P1 device |
 | 261203 | akhe | Averaging of power, current and voltage over the event interval |

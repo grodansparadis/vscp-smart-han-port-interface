@@ -1,0 +1,54 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 560' width='900' height='560' font-family='Helvetica, Arial, sans-serif'>
+<title>Load shedding sequence</title>
+<defs><marker id='ai' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2d3a'/></marker><marker id='ag' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2e9e6b'/></marker><marker id='ab' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2f6fb0'/></marker><marker id='ar' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c0392b'/></marker><marker id='aa' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c27c0e'/></marker><marker id='am' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#5b6b7a'/></marker><marker id='ap' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#7a4fb0'/></marker></defs>
+<rect x='1' y='1' width='898' height='558' rx='10' fill='#ffffff' stroke='#d0d7de'/>
+<rect x='15.0' y='20' width='150' height='36' rx='6' fill='#f1f4f7' stroke='#8a99a8' stroke-width='1.6'/>
+<text x='90' y='43' font-size='13.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Meter</text>
+<line x1='90' y1='56' x2='90' y2='540' stroke='#8a99a8' stroke-width='1.2' stroke-dasharray='5 4'/>
+<rect x='215.0' y='20' width='150' height='36' rx='6' fill='#e6f5ee' stroke='#2e9e6b' stroke-width='1.6'/>
+<text x='290' y='43' font-size='13.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>HAN port interface</text>
+<line x1='290' y1='56' x2='290' y2='540' stroke='#8a99a8' stroke-width='1.2' stroke-dasharray='5 4'/>
+<rect x='415.0' y='20' width='150' height='36' rx='6' fill='#e8f0fa' stroke='#2f6fb0' stroke-width='1.6'/>
+<text x='490' y='43' font-size='13.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Multicast</text>
+<line x1='490' y1='56' x2='490' y2='540' stroke='#8a99a8' stroke-width='1.2' stroke-dasharray='5 4'/>
+<rect x='615.0' y='20' width='150' height='36' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='690' y='43' font-size='13.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Water heater</text>
+<line x1='690' y1='56' x2='690' y2='540' stroke='#8a99a8' stroke-width='1.2' stroke-dasharray='5 4'/>
+<rect x='790.0' y='20' width='100' height='36' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='840' y='43' font-size='13.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>EV charger</text>
+<line x1='840' y1='56' x2='840' y2='540' stroke='#8a99a8' stroke-width='1.2' stroke-dasharray='5 4'/>
+<polyline points='90,85 284,85' fill='none' stroke='#1f2d3a' stroke-width='1.8' marker-end='url(#ai)'/>
+<text x='190.0' y='78' font-size='12.5' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>telegram: L1 22 A</text>
+<rect x='205.0' y='102' width='170' height='26' rx='4' fill='#fdf3e1' stroke='#c27c0e' stroke-width='1.6'/>
+<text x='290' y='120' font-size='11.5' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>over 21 A for 10 s</text>
+<polyline points='290,150 484,150' fill='none' stroke='#2e9e6b' stroke-width='1.8' marker-end='url(#ag)'/>
+<text x='390.0' y='143' font-size='12.5' fill='#2e9e6b' text-anchor='middle' font-weight='normal'>TurnOff (30, 6) zone 1, subzone 1</text>
+<polyline points='490,175 684,175' fill='none' stroke='#2f6fb0' stroke-width='1.8' marker-end='url(#ab)'/>
+<text x='590.0' y='168' font-size='12.5' fill='#2f6fb0' text-anchor='middle' font-weight='normal'></text>
+<polyline points='490,175 834,175' fill='none' stroke='#2f6fb0' stroke-width='1.8' marker-end='url(#ab)'/>
+<text x='665.0' y='168' font-size='12.5' fill='#2f6fb0' text-anchor='middle' font-weight='normal'></text>
+<rect x='620.0' y='189' width='140' height='26' rx='4' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='690' y='207' font-size='11.5' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>zone matches: OFF</text>
+<rect x='784.0' y='189' width='112' height='26' rx='4' fill='#f1f4f7' stroke='#8a99a8' stroke-width='1.6'/>
+<text x='840' y='207' font-size='11.5' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>not mine: ignored</text>
+<polyline points='290,240 484,240' fill='none' stroke='#2e9e6b' stroke-width='1.8' marker-end='url(#ag)'/>
+<text x='390.0' y='233' font-size='12.5' fill='#2e9e6b' text-anchor='middle' font-weight='normal'>TurnOff repeated every 10 s</text>
+<text x='390.0' y='255' font-size='11' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>(repeat option)</text>
+<polyline points='90,285 284,285' fill='none' stroke='#1f2d3a' stroke-width='1.8' marker-end='url(#ai)'/>
+<text x='190.0' y='278' font-size='12.5' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>telegrams: L1 14 A … 11 A</text>
+<rect x='205.0' y='302' width='170' height='26' rx='4' fill='#fdf3e1' stroke='#c27c0e' stroke-width='1.6'/>
+<text x='290' y='320' font-size='11.5' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>under 12 A for 5 min</text>
+<polyline points='290,350 484,350' fill='none' stroke='#2e9e6b' stroke-width='1.8' marker-end='url(#ag)'/>
+<text x='390.0' y='343' font-size='12.5' fill='#2e9e6b' text-anchor='middle' font-weight='normal'>TurnOn (30, 5) zone 1, subzone 1</text>
+<polyline points='490,375 684,375' fill='none' stroke='#2f6fb0' stroke-width='1.8' marker-end='url(#ab)'/>
+<text x='590.0' y='368' font-size='12.5' fill='#2f6fb0' text-anchor='middle' font-weight='normal'></text>
+<rect x='640.0' y='389' width='100' height='26' rx='4' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='690' y='407' font-size='11.5' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>ON again</text>
+<line x1='20' y1='440' x2='880' y2='440' stroke='#8a99a8' stroke-width='1'/>
+<text x='30' y='462' font-size='12.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>If the node or the network stops:</text>
+<rect x='605.0' y='479' width='170' height='26' rx='4' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='690' y='497' font-size='11.5' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>no TurnOff for 60 s: ON</text>
+<text x='30' y='482' font-size='12.5' fill='#1f2d3a' text-anchor='start' font-weight='normal'>the receiver turns its load on again by itself</text>
+<text x='30' y='500' font-size='12.5' fill='#1f2d3a' text-anchor='start' font-weight='normal'>when the repeated TurnOff events stop coming.</text>
+<text x='30' y='530' font-size='12.5' fill='#5b6b7a' text-anchor='start' font-weight='normal' font-style='italic'>So a lost TurnOn, or a dead node, never leaves the water heater off for good.</text>
+</svg>

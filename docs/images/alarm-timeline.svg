@@ -1,0 +1,47 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 430' width='900' height='430' font-family='Helvetica, Arial, sans-serif'>
+<title>Alarm and Alarm reset events on the L1 current</title>
+<defs><marker id='ai' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2d3a'/></marker><marker id='ag' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2e9e6b'/></marker><marker id='ab' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2f6fb0'/></marker><marker id='ar' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c0392b'/></marker><marker id='aa' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c27c0e'/></marker><marker id='am' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#5b6b7a'/></marker><marker id='ap' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#7a4fb0'/></marker></defs>
+<rect x='1' y='1' width='898' height='428' rx='10' fill='#ffffff' stroke='#d0d7de'/>
+<text x='450' y='34' font-size='16' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>L1 current with an "on" alarm above 20 A and an "off" alarm below 18 A</text>
+<line x1='70' y1='330.0' x2='860' y2='330.0' stroke='#e3e8ee' stroke-width='1'/>
+<text x='62' y='334.0' font-size='11.5' fill='#5b6b7a' text-anchor='end' font-weight='normal'>0 A</text>
+<line x1='70' y1='278.0' x2='860' y2='278.0' stroke='#e3e8ee' stroke-width='1'/>
+<text x='62' y='282.0' font-size='11.5' fill='#5b6b7a' text-anchor='end' font-weight='normal'>5 A</text>
+<line x1='70' y1='226.0' x2='860' y2='226.0' stroke='#e3e8ee' stroke-width='1'/>
+<text x='62' y='230.0' font-size='11.5' fill='#5b6b7a' text-anchor='end' font-weight='normal'>10 A</text>
+<line x1='70' y1='174.0' x2='860' y2='174.0' stroke='#e3e8ee' stroke-width='1'/>
+<text x='62' y='178.0' font-size='11.5' fill='#5b6b7a' text-anchor='end' font-weight='normal'>15 A</text>
+<line x1='70' y1='122.0' x2='860' y2='122.0' stroke='#e3e8ee' stroke-width='1'/>
+<text x='62' y='126.0' font-size='11.5' fill='#5b6b7a' text-anchor='end' font-weight='normal'>20 A</text>
+<line x1='70' y1='70.0' x2='860' y2='70.0' stroke='#e3e8ee' stroke-width='1'/>
+<text x='62' y='74.0' font-size='11.5' fill='#5b6b7a' text-anchor='end' font-weight='normal'>25 A</text>
+<text x='70.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>0 min</text>
+<text x='149.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>1 min</text>
+<text x='228.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>2 min</text>
+<text x='307.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>3 min</text>
+<text x='386.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>4 min</text>
+<text x='465.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>5 min</text>
+<text x='544.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>6 min</text>
+<text x='623.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>7 min</text>
+<text x='702.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>8 min</text>
+<text x='781.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>9 min</text>
+<text x='860.0' y='350' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>10 min</text>
+<line x1='70' y1='330' x2='860' y2='330' stroke='#8a99a8' stroke-width='1.2'/>
+<line x1='70' y1='330' x2='70' y2='70' stroke='#8a99a8' stroke-width='1.2'/>
+<line x1='70' y1='122.0' x2='860' y2='122.0' stroke='#c0392b' stroke-width='1.4' stroke-dasharray='5 4'/>
+<text x='856' y='116.0' font-size='12' fill='#c0392b' text-anchor='end' font-weight='normal'>on: &gt; 20 A</text>
+<line x1='70' y1='142.8' x2='860' y2='142.8' stroke='#2e9e6b' stroke-width='1.4' stroke-dasharray='5 4'/>
+<text x='856' y='158.8' font-size='12' fill='#2e9e6b' text-anchor='end' font-weight='normal'>off: &lt; 18 A</text>
+<polyline points='70.0,205.2 83.2,201.8 96.3,198.2 109.5,205.2 122.7,201.8 135.8,198.2 149.0,205.2 162.2,201.8 175.3,198.2 188.5,205.2 201.7,201.8 214.8,198.2 228.0,109.5 241.2,106.9 254.3,109.5 267.5,106.9 280.7,109.5 293.8,106.9 307.0,109.5 320.2,106.9 333.3,109.5 346.5,106.9 359.7,109.5 372.8,106.9 386.0,128.2 399.2,128.2 412.3,128.2 425.5,111.6 438.7,109.5 451.8,107.4 465.0,111.6 478.2,109.5 491.3,107.4 504.5,111.6 517.7,109.5 530.8,107.4 544.0,111.6 557.2,109.5 570.3,107.4 583.5,111.6 596.7,132.4 609.8,132.4 623.0,195.8 636.2,193.8 649.3,200.0 662.5,197.9 675.7,195.8 688.8,193.8 702.0,200.0 715.2,197.9 728.3,195.8 741.5,193.8 754.7,200.0 767.8,197.9 781.0,195.8 794.2,193.8 807.3,200.0 820.5,197.9 833.7,195.8 846.8,193.8 860.0,200.0' fill='none' stroke='#2f6fb0' stroke-width='2.4'/>
+<circle cx='228.0' cy='109.5' r='5' fill='#c0392b'/>
+<line x1='228.0' y1='109.52000000000001' x2='228.0' y2='83.52000000000001' stroke='#c0392b' stroke-width='1.2'/>
+<text x='228.0' y='75.52000000000001' font-size='12.5' fill='#c0392b' text-anchor='middle' font-weight='bold'>Alarm (2)</text>
+<circle cx='623.0' cy='195.8' r='5' fill='#2e9e6b'/>
+<line x1='623.0' y1='195.84' x2='623.0' y2='225.84' stroke='#2e9e6b' stroke-width='1.2'/>
+<text x='623.0' y='239.84' font-size='12.5' fill='#2e9e6b' text-anchor='middle' font-weight='bold'>Alarm reset (13)</text>
+<text x='405.75' y='158.24' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal' font-style='italic'>dip to 19.4 A: nothing sent</text>
+<text x='74.0' y='231.04' font-size='11.5' fill='#5b6b7a' text-anchor='start' font-weight='normal' font-style='italic'>after a restart: nothing sent</text>
+<text x='450' y='375' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>The two alarms share the alarm byte, so they form a pair: one Alarm, then one Alarm reset.</text>
+<text x='450' y='395' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>A dip below 20 A sends nothing. Alarm reset comes only when the current is below 18 A.</text>
+<text x='450' y='415' font-size='12' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>Telegram every 10 s. Events: ALARM at 2:00, RESET at 7:00</text>
+</svg>

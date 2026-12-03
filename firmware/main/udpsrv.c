@@ -710,7 +710,7 @@ udpsrv_tx_task(void *pvParameters)
 
     uint8_t frame[BUFFER_SIZE] = { 0 };
     uint16_t len               = vscp_fwhlp_getFrameSizeFromEvent(pev);
-    if (len > sizeof(frame)) {
+    if (len + 32 > sizeof(frame)) { // Room for AES padding (up to 16) and the IV (16)
       ESP_LOGE(TAG, "VSCP frame too large: len=%u", len);
       vscp_fwhlp_deleteEvent(&pev);
       continue;
@@ -722,7 +722,24 @@ udpsrv_tx_task(void *pvParameters)
              pev->vscp_type,
              pev->sizeData);
 
-    if (VSCP_ERROR_SUCCESS != (rv = vscp_fwhlp_writeEventToFrame(frame, sizeof(frame), 0, pev))) {
+    // Encryption level and key from the Module page when encryption is on.
+    // The low nibble of the first frame byte tells the receiver the algorithm.
+    int encryption = node_frame_encryption(g_persistent.bUdpEncrypt);
+    if (encryption < 0) {
+      static bool s_warned = false;
+      if (!s_warned) {
+        ESP_LOGE(TAG,
+                 "Security key is %u bytes, encryption level %u needs %u: UDP events are not sent. "
+                 "Fix it under Configuration -> Module",
+                 g_persistent.pmkLen,
+                 g_persistent.encryptLvl,
+                 (unsigned) node_key_len(g_persistent.encryptLvl));
+        s_warned = true;
+      }
+      vscp_fwhlp_deleteEvent(&pev);
+      continue;
+    }
+    if (VSCP_ERROR_SUCCESS != (rv = vscp_fwhlp_writeEventToFrame(frame, sizeof(frame), encryption, pev))) {
       ESP_LOGE(TAG, "Failed to serialize VSCP event to frame rv=%d", rv);
       vscp_fwhlp_deleteEvent(&pev);
       continue;
@@ -730,11 +747,11 @@ udpsrv_tx_task(void *pvParameters)
 
     vscp_fwhlp_deleteEvent(&pev);
 
-    uint8_t newlen              = 0;
+    size_t newlen               = 0;
     uint8_t encbuf[BUFFER_SIZE] = { 0 };
 
     if (0 == (newlen = vscp_fwhlp_encryptFrame(encbuf, frame, len, g_persistent.pmk, NULL, frame[0] & 0x0F))) {
-      ESP_LOGI(TAG, "Error encrypting frame. newlen = %d", newlen);
+      ESP_LOGE(TAG, "Error encrypting frame");
       continue;
     }
 

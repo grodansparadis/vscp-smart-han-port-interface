@@ -358,7 +358,7 @@ ws2_cmd_auth(vscp_ws_connection_context_t *pctx, const cJSON *args)
                                                     crypto_len + 1,
                                                     vscp_ws2_callback_get_key(pctx),
                                                     pctx->sid,
-                                                    VSCP_HLO_ENCRYPTION_AES128)) {
+                                                    node_key_encryption())) { // AES-128/192/256 by key length
     ESP_LOGE(TAG, "AUTH: failed to decrypt credentials");
     goto done;
   }

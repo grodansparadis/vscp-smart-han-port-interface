@@ -2329,7 +2329,7 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddNumberToObject(persistent, "nodeSubzone", g_persistent.nodeSubzone);
   backup_add_hex_field(persistent, "guid", g_persistent.guid, sizeof(g_persistent.guid));
   cJSON_AddNumberToObject(persistent, "encryptLvl", g_persistent.encryptLvl);
-  backup_add_encrypted_blob_field(persistent, "pmk", g_persistent.pmk, sizeof(g_persistent.pmk));
+  backup_add_encrypted_blob_field(persistent, "pmk", g_persistent.pmk, g_persistent.pmkLen);
   cJSON_AddNumberToObject(persistent, "pmkLen", g_persistent.pmkLen);
   cJSON_AddNumberToObject(persistent, "bootCnt", g_persistent.bootCnt);
 
@@ -2553,7 +2553,7 @@ static esp_err_t save_persistent_to_nvs(void)
 
   rv |= nvs_set_str(g_nvsHandle, "nodeName", g_persistent.nodeName);
   rv |= nvs_set_blob(g_nvsHandle, "guid", g_persistent.guid, sizeof(g_persistent.guid));
-  rv |= nvs_set_blob(g_nvsHandle, "pmk", g_persistent.pmk, sizeof(g_persistent.pmk));
+  rv |= nvs_set_blob(g_nvsHandle, "pmk", g_persistent.pmk, g_persistent.pmkLen);
   rv |= nvs_set_u8(g_nvsHandle, "encryptLvl", g_persistent.encryptLvl);
   rv |= nvs_set_u8(g_nvsHandle, "zone", g_persistent.nodeZone);
   rv |= nvs_set_u8(g_nvsHandle, "subzone", g_persistent.nodeSubzone);
@@ -2770,9 +2770,31 @@ do_config_restore_post_handler(httpd_req_t *req)
 
   backup_json_get_u8(persistent, "encryptLvl", &g_persistent.encryptLvl);
 
-  backup_json_get_secret_blob(persistent, "pmk", g_persistent.pmk, sizeof(g_persistent.pmk));
-
-  backup_json_get_u8(persistent, "pmkLen", &g_persistent.pmkLen);
+  // Security key: 16, 24 or 32 bytes. Its length is the length of the stored
+  // value; older backups hold 16 bytes, some of them as plain hex.
+  {
+    const cJSON *jk = cJSON_GetObjectItemCaseSensitive(persistent, "pmk");
+    if (cJSON_IsString(jk) && (NULL != jk->valuestring)) {
+      uint8_t key[sizeof(g_persistent.pmk)] = { 0 };
+      size_t keylen                         = 0;
+      if (!backup_decrypt_from_hex("pmk", jk->valuestring, key, sizeof(key), &keylen)) {
+        keylen = 0;
+        for (size_t n = 16; n <= sizeof(key); n += 8) {
+          if (backup_parse_hex_field(jk->valuestring, key, n)) {
+            keylen = n;
+            break;
+          }
+        }
+      }
+      if ((16 == keylen) || (24 == keylen) || (32 == keylen)) {
+        memcpy(g_persistent.pmk, key, sizeof(g_persistent.pmk));
+        g_persistent.pmkLen = (uint8_t) keylen;
+      }
+      else {
+        ESP_LOGW(TAG, "Backup security key not restored (bad length), keeping the current key");
+      }
+    }
+  }
   backup_json_get_u32(persistent, "bootCnt", &g_persistent.bootCnt);
   backup_json_get_u8(persistent, "logType", &g_persistent.logType);
   backup_json_get_u8(persistent, "logLevel", &g_persistent.logLevel);
@@ -2978,13 +3000,14 @@ config_module_get_handler(httpd_req_t *req)
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   char *pmkstr = (char *) calloc(sizeof(g_persistent.pmk) * 2 + 1, 1);
-  for (int i = 0; i < sizeof(g_persistent.pmk); i++) {
+  for (int i = 0; i < g_persistent.pmkLen && i < sizeof(g_persistent.pmk); i++) {
     sprintf(pmkstr + 2 * i, "%02X", g_persistent.pmk[i]);
   }
-  sprintf(
-    buf,
-    "Primary security key (16/24/32 hex bytes):<input type=\"password\" name=\"key\" maxlength=\"32\" value=\"%s\" >",
-    pmkstr);
+  sprintf(buf,
+          "Primary security key, 32 hex digits for AES-128, 48 for AES-192, 64 for AES-256:"
+          "<input type=\"password\" name=\"key\" maxlength=\"64\" pattern=\"([0-9A-Fa-f]{32}|[0-9A-Fa-f]{48}|[0-9A-Fa-f]{64})\" "
+          "title=\"32, 48 or 64 hex digits\" value=\"%s\" >",
+          pmkstr);
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
   free(pmkstr);
 
@@ -3085,6 +3108,59 @@ do_config_module_get_handler(httpd_req_t *req)
         return httpd_resp_sendstr_chunk(req, NULL);
       }
 
+      // Security key and encryption level. Checked before anything is saved:
+      // the key must have the length the level needs.
+      uint8_t newkey[sizeof(g_persistent.pmk)] = { 0 };
+      int newkeylen                            = g_persistent.pmkLen;
+      uint8_t newlvl                           = g_persistent.encryptLvl;
+      bool have_key                            = false;
+      const char *key_err                      = NULL;
+      if (ESP_OK == httpd_query_key_value(buf, "key", param, WEBPAGE_PARAM_SIZE)) {
+        size_t nhex = strlen(param);
+        for (size_t i = 0; i < nhex; i++) {
+          if (!isxdigit((unsigned char) param[i])) {
+            nhex = 0; // Not hex
+            break;
+          }
+        }
+        if ((32 != nhex) && (48 != nhex) && (64 != nhex)) {
+          key_err = "The security key must be 32, 48 or 64 hex digits (16, 24 or 32 bytes)";
+        }
+        else {
+          newkeylen = vscp_fwhlp_hex2bin(newkey, sizeof(newkey), param);
+          have_key  = (newkeylen == (int) (nhex / 2));
+          if (!have_key) {
+            key_err = "The security key could not be read";
+          }
+        }
+      }
+      if (ESP_OK == httpd_query_key_value(buf, "encryptlvl", param, WEBPAGE_PARAM_SIZE)) {
+        newlvl = (uint8_t) atoi(param);
+        if (newlvl > VSCP_ENCRYPTION_AES256) {
+          key_err = "Unknown encryption level";
+        }
+      }
+      if ((NULL == key_err) && (VSCP_ENCRYPTION_NONE != newlvl) && (node_key_len(newlvl) != (size_t) newkeylen)) {
+        key_err = (VSCP_ENCRYPTION_AES128 == newlvl)   ? "AES-128 needs a key of 32 hex digits (16 bytes)"
+                  : (VSCP_ENCRYPTION_AES192 == newlvl) ? "AES-192 needs a key of 48 hex digits (24 bytes)"
+                                                       : "AES-256 needs a key of 64 hex digits (32 bytes)";
+      }
+
+      if (NULL != key_err) {
+        free(param);
+        free(buf);
+        httpd_resp_sendstr_chunk(req,
+                                 "<html><head><meta charset='utf-8'><style>" WEBPAGE_STYLE_CSS
+                                 "</style></head><body><div class='app-shell'><h3 class='app-title'>"
+                                 "Module settings not saved</h3><fieldset><p>");
+        httpd_resp_sendstr_chunk(req, key_err);
+        httpd_resp_sendstr_chunk(req,
+                                 ".</p><p>No settings were changed.</p><form action='cfgmodule' method='get'>"
+                                 "<button class='byell'>Back to module settings</button></form></fieldset>"
+                                 "</div></body></html>");
+        return httpd_resp_sendstr_chunk(req, NULL);
+      }
+
       // name
       if (ESP_OK == (rv = httpd_query_key_value(buf, "node_name", param, WEBPAGE_PARAM_SIZE))) {
         char *pdecoded = urlDecode(param);
@@ -3109,43 +3185,16 @@ do_config_module_get_handler(httpd_req_t *req)
         ESP_LOGE(TAG, "Error getting node name => rv=%d", rv);
       }
 
-      // key
-      if (ESP_OK == (rv = httpd_query_key_value(buf, "key", param, WEBPAGE_PARAM_SIZE))) {
-        // uint8_t key_info[DEFAULT_KEY_LEN];
-        ESP_LOGD(TAG, "Found query parameter => key");
-        memset(g_persistent.pmk, 0, DEFAULT_KEY_LEN);
-        rv = vscp_fwhlp_hex2bin(g_persistent.pmk, DEFAULT_KEY_LEN, param);
-        if (rv == -1) {
-          ESP_LOGE(TAG, "Failed to write key. rv=%d", rv);
-        }
-
-        if (rv < 16 || (rv > 16 && rv < 24) || (rv > 24 && rv < 32) || rv > 32) {
-          ESP_LOGE(TAG, "Key length invalid. Must be 16, 24 or 32 bytes. rv=%d", rv);
-          // Invalid key length
-          ESP_LOGE(TAG, "Invalid key size. size=%d", rv);
-        }
-        else {
-          g_persistent.pmkLen = 16; // rv; // Save the keylength (16/24/32 bytes)
-
-          // Write changed value to persistent storage
-          rv = nvs_set_blob(g_nvsHandle, "pmk", g_persistent.pmk, sizeof(g_persistent.pmk));
-          if (rv != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to write node pmk to nvs. rv=%d", rv);
-          }
+      // Key and encryption level, checked above
+      if (have_key) {
+        memcpy(g_persistent.pmk, newkey, sizeof(g_persistent.pmk));
+        g_persistent.pmkLen = (uint8_t) newkeylen;
+        rv                  = nvs_set_blob(g_nvsHandle, "pmk", g_persistent.pmk, g_persistent.pmkLen);
+        if (rv != ESP_OK) {
+          ESP_LOGE(TAG, "Failed to write node pmk to nvs. rv=%d", rv);
         }
       }
-      else {
-        ESP_LOGE(TAG, "Error getting node_name => rv=%d", rv);
-      }
-
-      // Encryption level
-      if (ESP_OK == (rv = httpd_query_key_value(buf, "encryptlvl", param, WEBPAGE_PARAM_SIZE))) {
-        ESP_LOGD(TAG, "Found query parameter => encryptlvl=%s", param);
-        g_persistent.encryptLvl = (uint8_t) atoi(param);
-      }
-      else {
-        ESP_LOGE(TAG, "Error getting encryption level => rv=%d", rv);
-      }
+      g_persistent.encryptLvl = newlvl;
       // const char *encryptLvlStr;
       // switch (g_persistent.encryptLvl) {
       //   case 0:

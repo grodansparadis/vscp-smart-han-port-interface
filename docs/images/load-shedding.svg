@@ -1,0 +1,45 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 500' width='900' height='500' font-family='Helvetica, Arial, sans-serif'>
+<title>Load shedding with multicast</title>
+<defs><marker id='ai' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2d3a'/></marker><marker id='ag' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2e9e6b'/></marker><marker id='ab' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2f6fb0'/></marker><marker id='ar' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c0392b'/></marker><marker id='aa' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c27c0e'/></marker><marker id='am' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#5b6b7a'/></marker><marker id='ap' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#7a4fb0'/></marker></defs>
+<rect x='1' y='1' width='898' height='498' rx='10' fill='#ffffff' stroke='#d0d7de'/>
+<rect x='16' y='50' width='868' height='380' rx='14' fill='none' stroke='#8a99a8' stroke-dasharray='8 5'/>
+<text x='36' y='74' font-size='13' fill='#5b6b7a' text-anchor='start' font-weight='normal' font-style='italic'>The site: one main fuse, 25 A per phase</text>
+<rect x='40' y='110' width='120' height='70' rx='8' fill='#f1f4f7' stroke='#8a99a8' stroke-width='1.6'/>
+<text x='100.0' y='141.0' font-size='15' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Main fuse</text>
+<text x='100.0' y='160.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>25 A</text>
+<rect x='40' y='230' width='120' height='80' rx='8' fill='#f1f4f7' stroke='#8a99a8' stroke-width='1.6'/>
+<text x='100.0' y='257.0' font-size='15' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Electricity</text>
+<text x='100.0' y='276.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>meter</text>
+<text x='100.0' y='295.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>HAN / P1</text>
+<polyline points='100,180 100,230' fill='none' stroke='#1f2d3a' stroke-width='1.8' marker-end='url(#ai)'/>
+<polyline points='160,270 215,270' fill='none' stroke='#1f2d3a' stroke-width='1.8' marker-end='url(#ai)'/>
+<text x='188' y='262' font-size='12' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>P1</text>
+<rect x='215' y='215' width='200' height='110' rx='8' fill='#e6f5ee' stroke='#2e9e6b' stroke-width='1.6'/>
+<text x='315.0' y='257.0' font-size='15' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>HAN port interface</text>
+<text x='315.0' y='276.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>Power sensing rules</text>
+<text x='315.0' y='295.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>highest phase current</text>
+<polyline points='415,270 480,270' fill='none' stroke='#2e9e6b' stroke-width='2.2' marker-end='url(#ag)'/>
+<rect x='480' y='225' width='150' height='90' rx='8' fill='#e8f0fa' stroke='#2f6fb0' stroke-width='1.6'/>
+<text x='555.0' y='257.0' font-size='14' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>LAN / WiFi</text>
+<text x='555.0' y='276.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>multicast group</text>
+<text x='555.0' y='295.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>224.0.23.158 : 9598</text>
+<polyline points='630,270 660,270 660,125 690,125' fill='none' stroke='#2f6fb0' stroke-width='1.8' marker-end='url(#ab)'/>
+<rect x='690' y='95' width='180' height='60' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='780' y='119' font-size='13.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Water heater relay</text>
+<text x='780' y='138' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>zone 1, subzone 1</text>
+<text x='780' y='89' font-size='11.5' fill='#7a4fb0' text-anchor='middle' font-weight='normal' font-style='italic'>off above 21 A</text>
+<polyline points='630,270 660,270 660,255 690,255' fill='none' stroke='#2f6fb0' stroke-width='1.8' marker-end='url(#ab)'/>
+<rect x='690' y='225' width='180' height='60' rx='6' fill='#f1ebf9' stroke='#7a4fb0' stroke-width='1.6'/>
+<text x='780' y='249' font-size='13.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>EV charger</text>
+<text x='780' y='268' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>zone 1, subzone 2</text>
+<text x='780' y='219' font-size='11.5' fill='#7a4fb0' text-anchor='middle' font-weight='normal' font-style='italic'>off above 23 A</text>
+<polyline points='630,270 660,270 660,385 690,385' fill='none' stroke='#2f6fb0' stroke-width='1.8' marker-end='url(#ab)'/>
+<rect x='690' y='355' width='180' height='60' rx='6' fill='#f1f4f7' stroke='#8a99a8' stroke-width='1.6'/>
+<text x='780' y='379' font-size='13.5' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Log / dashboard</text>
+<text x='780' y='398' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>VSCP daemon, scripts</text>
+<text x='780' y='349' font-size='11.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal' font-style='italic'>sees every event</text>
+<text x='315' y='350' font-size='12' fill='#2e9e6b' text-anchor='middle' font-weight='normal'>sends CLASS1.CONTROL</text>
+<text x='315' y='367' font-size='12' fill='#2e9e6b' text-anchor='middle' font-weight='normal'>TurnOff / TurnOn</text>
+<text x='450' y='458' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>One event reaches every listener on the network: no list of receivers on the node, no server needed.</text>
+<text x='450' y='480' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='normal'>Each receiver acts only on the zone and subzone it is set up for.</text>
+</svg>

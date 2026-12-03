@@ -13,8 +13,10 @@
 The VSCP Smart HAN port interface is a small ESP32-C3 based node that connects
 to the HAN (Home Area Network) port, also called the P1 port, of an
 electricity meter. It reads the meter's telegrams, shows the readings on a
-built in web page and sends them as [VSCP](https://www.vscp.org) events to the
-rest of your system.
+built in web page and sends them as [VSCP](vscp.md) events to the
+rest of your system. New to VSCP? Read [What is VSCP](vscp.md). For ready
+setups, see the [examples](examples.md): alarms on meter readings, and
+turning off loads when the site draws too much.
 
 ?> The project is at prototype stage. Hardware and firmware are still changing.
 
@@ -105,7 +107,7 @@ the VSCP project.
 
 ![VSCP logo](./images/logo_100.png)
 
-VSCP is a free and open automation protocol for IoT and m2m devices. Visit [the VSCP site](https://www.vscp.org) for more information.
+VSCP is a free and open automation protocol for IoT and m2m devices. See [What is VSCP](vscp.md) for how it works, and visit [the VSCP site](https://www.vscp.org) for more information.
 
 **VSCP is free.** Placed in the **public domain**. Free to use. Free to change. Free to do whatever you want to do with it. VSCP is not owned by anyone. VSCP will stay free and gratis forever.
 

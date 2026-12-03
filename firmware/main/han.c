@@ -109,8 +109,10 @@ typedef struct {
   uint8_t alarm_byte;
   uint8_t zone;
   uint8_t subzone;
+  int pair;    // Index of the matching "off"/"on" alarm, -1 if none
   bool active; // Runtime: condition is true
   bool fired;  // Runtime: event sent at least once
+  bool raised; // Runtime, "on" alarm of a pair: Alarm sent, Alarm reset not yet
 } han_alarm_t;
 
 typedef struct {
@@ -410,6 +412,60 @@ parse_alarm(const cJSON *j, han_alarm_t *al, const han_config_t *cfg, char *err,
          get_u8(j, "zone", &al->zone, 0, err, n, where) && get_u8(j, "subzone", &al->subzone, 0, err, n, where);
 }
 
+// Pair each "on" alarm with an "off" alarm on the same variable and alarm
+// byte. A pair sends one Alarm reset for each Alarm. Pairs whose "op" is the
+// same, or whose limits overlap, are left unpaired. Returns false and a
+// description in err (if given) when there is such a pair.
+static bool
+pair_alarms(han_config_t *cfg, char *err, size_t n)
+{
+  bool ok = true;
+  for (int i = 0; i < cfg->nalarms; i++) {
+    cfg->alarms[i].pair = -1;
+  }
+  for (int i = 0; i < cfg->nalarms; i++) {
+    han_alarm_t *on = &cfg->alarms[i];
+    if (!on->on) {
+      continue;
+    }
+    for (int k = 0; k < cfg->nalarms; k++) {
+      han_alarm_t *off = &cfg->alarms[k];
+      if (off->on || (off->pair >= 0) || (off->alarm_byte != on->alarm_byte) ||
+          (0 != strcmp(off->variable, on->variable))) {
+        continue;
+      }
+      const char *problem = NULL;
+      if (off->op == on->op) {
+        problem = "need opposite \"op\"";
+      }
+      // The "off" limit must be on the normal side of the "on" limit,
+      // or both conditions could be true at once
+      else if (('>' == on->op) ? (off->value > on->value) : (off->value < on->value)) {
+        problem = ('>' == on->op) ? "the \"off\" value must not be above the \"on\" value"
+                                  : "the \"off\" value must not be below the \"on\" value";
+      }
+      if (NULL != problem) {
+        if (ok && (NULL != err)) {
+          snprintf(err,
+                   n,
+                   "alarms[%d] and alarms[%d] (\"%s\", alarm-byte %u): %s",
+                   i,
+                   k,
+                   on->variable,
+                   on->alarm_byte,
+                   problem);
+        }
+        ok = false;
+        break;
+      }
+      on->pair  = k;
+      off->pair = i;
+      break;
+    }
+  }
+  return ok;
+}
+
 static bool
 parse_config(const char *json, han_config_t *cfg, char *err, size_t n)
 {
@@ -536,6 +592,7 @@ parse_config(const char *json, han_config_t *cfg, char *err, size_t n)
       cfg->nalarms++;
     }
   }
+  pair_alarms(cfg, NULL, 0); // Lenient here, so a stored configuration still loads
 
   ok = true;
 
@@ -677,6 +734,11 @@ send_measurement(han_item_t *it, double value, const char *unit)
 }
 
 // Alarms on store name "store" with the new value. Call with config lock held.
+//
+// An alarm on its own is sent when its condition becomes true, and again
+// after the condition has been false. An "on" alarm paired with an "off"
+// alarm (see pair_alarms) is sent once, and not again until the "off" alarm
+// has sent Alarm reset; the "off" alarm is sent only after an Alarm.
 static void
 check_alarms(han_config_t *cfg, const han_item_t *it, double value)
 {
@@ -695,7 +757,15 @@ check_alarms(han_config_t *cfg, const han_item_t *it, double value)
       continue; // Only on the change into the condition
     }
     al->active = true;
-    al->fired  = true;
+
+    if (al->pair >= 0) {
+      han_alarm_t *on = al->on ? al : &cfg->alarms[al->pair];
+      if (al->on == on->raised) {
+        continue; // Alarm already sent, or no Alarm to reset
+      }
+      on->raised = al->on;
+    }
+    al->fired = true;
 
     uint8_t data[3] = { al->alarm_byte, al->zone, al->subzone };
     vscp_event_t ev;
@@ -1166,7 +1236,7 @@ han_set_config(const char *json, char *err, size_t err_size)
     snprintf(err, err_size, "Out of memory");
     return ESP_ERR_NO_MEM;
   }
-  if (!parse_config(json, cfg, err, err_size)) {
+  if (!parse_config(json, cfg, err, err_size) || !pair_alarms(cfg, err, err_size)) {
     free(cfg);
     return ESP_ERR_INVALID_ARG;
   }
