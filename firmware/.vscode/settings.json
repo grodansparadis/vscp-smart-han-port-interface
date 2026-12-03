@@ -8,10 +8,10 @@
   "markdown.preview.fontFamily": "Consolas, monospace",
 
 
-  "idf.adapterTargetName": "esp32c3",
+  "idf.adapterTargetName": "esp32",
   "C_Cpp.intelliSenseEngine": "Tag Parser",
-  "idf.flashType": "JTAG",
-  "idf.port": "/dev/ttyACM0",
+  "idf.flashType": "UART",
+  "idf.port": "/dev/ttyUSB0",
   "esp32.port": "-p ${config:idf.port}",
   // Use board or interface as needed for openocd functionality
   "esp32.openocd.board":"esp32c3-builtin.cfg",
@@ -24,6 +24,7 @@
 
   // Extension by Seun LanLege (seunlanlege.action-buttons)
   // Icons: https://code.visualstudio.com/api/references/icons-in-labels
+  // Use the ESP32 devboard and master IDF; flash existing artifacts from build/.
   "actionButtons": {
     "defaultColor": "#ff0034",
     "loadNpmCommands": false,
@@ -33,50 +34,60 @@
         "name": "$(tools)Set Target",
         "color": "purple",
         "singleInstance": true,
-        "tooltip": "idf.py set-target esp32c3",
-        "command": "source /home/akhe/development/esp/esp-idf/export.sh && idf.py set-target esp32c3"
+        "cwd": "/home/akhe/development/VSCP/vscp-smart-han-port-interface/firmware",
+        "tooltip": "idf.py set-target esp32 (cleans the build and resets sdkconfig)",
+        "command": "export IDF_PATH=/home/akhe/.espressif/master/esp-idf IDF_PYTHON_ENV_PATH=/home/akhe/.espressif/tools/python/master/venv && source \"$IDF_PATH/export.sh\" && python3 \"$IDF_PATH/tools/idf.py\" -j 4 set-target esp32"
       },
       {
         "name": "$(tools)Build",
         "color": "yellow",
         "singleInstance": true,
-        "tooltip": "idf.py build",
-        "command": "source /home/akhe/development/esp/esp-idf/export.sh && idf.py build"
+        "cwd": "/home/akhe/development/VSCP/vscp-smart-han-port-interface/firmware",
+        "tooltip": "idf.py -j 4 build",
+        "command": "export IDF_PATH=/home/akhe/.espressif/master/esp-idf IDF_PYTHON_ENV_PATH=/home/akhe/.espressif/tools/python/master/venv && source \"$IDF_PATH/export.sh\" && python3 \"$IDF_PATH/tools/idf.py\" -j 4 build"
       },
       {
         "name": "$(symbol-event)Flash",
         "color": "cyan",
         "singleInstance": true,
-        "tooltip": "idf.py flash  (/dev/ttyACM0)",
-        "command": "./tools/idf-flash-artifacts.sh -p /dev/ttyACM0"
+        "cwd": "/home/akhe/development/VSCP/vscp-smart-han-port-interface/firmware",
+        "tooltip": "Flash existing ESP32 build (/dev/ttyUSB0; build first)",
+        "command": "export IDF_PATH=/home/akhe/.espressif/master/esp-idf IDF_PYTHON_ENV_PATH=/home/akhe/.espressif/tools/python/master/venv && source \"$IDF_PATH/export.sh\" && (cd build && python3 -m esptool --chip esp32 -p /dev/ttyUSB0 --baud 460800 write-flash @flash_args)"
       },
       {
         "name": "$(terminal)Monitor",
         "color": "cyan",
         "singleInstance": true,
-        "tooltip": "idf.py monitor  (/dev/ttyACM0)",
-        "command": "source /home/akhe/development/esp/esp-idf/export.sh && idf.py -p /dev/ttyACM0 monitor"
+        "cwd": "/home/akhe/development/VSCP/vscp-smart-han-port-interface/firmware",
+        "focus": true,
+        "tooltip": "idf.py monitor (/dev/ttyUSB0; exit with Ctrl+])",
+        "command": "export IDF_PATH=/home/akhe/.espressif/master/esp-idf IDF_PYTHON_ENV_PATH=/home/akhe/.espressif/tools/python/master/venv && source \"$IDF_PATH/export.sh\" && python3 \"$IDF_PATH/tools/idf.py\" -p /dev/ttyUSB0 monitor"
       },
       {
         "name": "$(rocket)Flash+Mon",
         "color": "green",
         "singleInstance": true,
-        "tooltip": "idf.py flash monitor  (/dev/ttyACM0)",
-        "command": "./tools/idf-flash-artifacts.sh -p /dev/ttyACM0 --monitor"
+        "cwd": "/home/akhe/development/VSCP/vscp-smart-han-port-interface/firmware",
+        "focus": true,
+        "tooltip": "Flash existing ESP32 build and monitor (/dev/ttyUSB0)",
+        "command": "export IDF_PATH=/home/akhe/.espressif/master/esp-idf IDF_PYTHON_ENV_PATH=/home/akhe/.espressif/tools/python/master/venv && source \"$IDF_PATH/export.sh\" && (cd build && python3 -m esptool --chip esp32 -p /dev/ttyUSB0 --baud 460800 write-flash @flash_args) && python3 \"$IDF_PATH/tools/idf.py\" -p /dev/ttyUSB0 monitor"
       },
       {
         "name": "$(settings-gear)MenuConfig",
         "color": "white",
         "singleInstance": true,
+        "cwd": "/home/akhe/development/VSCP/vscp-smart-han-port-interface/firmware",
+        "focus": true,
         "tooltip": "idf.py menuconfig",
-        "command": "source /home/akhe/development/esp/esp-idf/export.sh && LC_ALL=C idf.py menuconfig"
+        "command": "export IDF_PATH=/home/akhe/.espressif/master/esp-idf IDF_PYTHON_ENV_PATH=/home/akhe/.espressif/tools/python/master/venv && source \"$IDF_PATH/export.sh\" && LC_ALL=C python3 \"$IDF_PATH/tools/idf.py\" menuconfig"
       },
       {
         "name": "$(trash)FullClean",
         "color": "orange",
         "singleInstance": true,
+        "cwd": "/home/akhe/development/VSCP/vscp-smart-han-port-interface/firmware",
         "tooltip": "idf.py fullclean",
-        "command": "source /home/akhe/development/esp/esp-idf/export.sh && idf.py fullclean"
+        "command": "export IDF_PATH=/home/akhe/.espressif/master/esp-idf IDF_PYTHON_ENV_PATH=/home/akhe/.espressif/tools/python/master/venv && source \"$IDF_PATH/export.sh\" && python3 \"$IDF_PATH/tools/idf.py\" fullclean"
       }
     ]
   },
@@ -98,7 +109,7 @@
   "idf.espIdfPath": "/home/akhe/development/esp/esp-idf",
   "idf.toolsPath": "/home/akhe/.espressif",
   "idf.pythonInstallPath": "/home/akhe/.espressif/python_env/idf6.0_py3.13_env/bin/python",
-  "idf.currentSetup": "/home/akhe/development/esp/esp-idf",
+  "idf.currentSetup": "/home/akhe/.espressif/master/esp-idf",
   "cmake.configureOnOpen": false,
   "cmake.generator": "Ninja",
   "idf.customExtraVars": {
@@ -106,7 +117,7 @@
     "ESP_NOW_VER_MAJOR": "2",
     "ESP_NOW_VER_MINOR": "5",
     "ESP_NOW_VER_PATCH": "2",
-    "IDF_TARGET": "esp32c3"
+    "IDF_TARGET": "esp32"
   },
   "chat.tools.terminal.autoApprove": {
     "idf.py": true,
@@ -136,5 +147,14 @@
     "**/.git/subtree-cache/**": true,
     "**/node_modules/*/**": true,
     "**/build/*/**": true
-  }
+  },
+  "idf.openOcdConfigs": [
+    "board/esp32-wrover-kit-3.3v.cfg"
+  ],
+  "clangd.path": "/home/akhe/.espressif/tools/esp-clangd/esp-21.1.3_20260408/esp-clangd/bin/clangd",
+  "clangd.arguments": [
+    "--background-index",
+    "--query-driver=**",
+    "--compile-commands-dir=/home/akhe/development/VSCP/vscp-smart-han-port-interface/firmware/build"
+  ]
 }

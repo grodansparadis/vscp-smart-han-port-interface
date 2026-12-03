@@ -38,8 +38,11 @@
 #include "vscp.h"
 
 // LED defintitions
-#define LED_WIFI_GPIO 0
-#define LED_STATUS_GPIO    1
+// Devboard pins: LED on GPIO2, button on GPIO0 (BOOT).
+// NOTE: production HAN P1 board wires LEDs to IO0/IO1, but IO1 is UART0 TX,
+// so using those pins kills the serial console after LED init.
+#define LED_WIFI_GPIO 2
+#define LED_STATUS_GPIO    4
 
 #define GPIO_OUTPUT_PIN_SEL    ((1ULL << LED_WIFI_GPIO) | (1ULL << LED_STATUS_GPIO))
 
@@ -361,6 +364,41 @@ getMilliSeconds(void);
  */
 bool
 validate_user(const char *user, const char *password);
+
+/**
+ * @fn node_guid_default
+ * @brief Build the default node GUID: FF:FF:FF:FF:FF:FF:FF:FE, the 6-byte WiFi
+ *        MAC address and 00:00.
+ *
+ * @param guid Receives 16 bytes
+ */
+void
+node_guid_default(uint8_t *guid);
+
+/**
+ * @fn node_guid_check
+ * @brief Check that a GUID can be used as the node GUID. The two least
+ *        significant bytes must be 0 (the node uses them for its own sub
+ *        addresses, e.g. the guid-lsb of each P1 item) and the GUID must not
+ *        be all zero.
+ *
+ * @param guid 16 bytes
+ * @return NULL if the GUID is valid, else a description of the problem
+ */
+const char *
+node_guid_check(const uint8_t *guid);
+
+/**
+ * @fn node_guid_parse
+ * @brief Parse a GUID written as 16 hex bytes, with ':' between the bytes
+ *        (FF:FF:...:00) or without separators (32 hex digits).
+ *
+ * @param guid Receives 16 bytes
+ * @param str String to parse (leading/trailing blanks allowed)
+ * @return true if the string is a complete GUID
+ */
+bool
+node_guid_parse(uint8_t *guid, const char *str);
 
 /**
  * @fn validate_ws_user

@@ -1,0 +1,272 @@
+# Device functionality
+
+This page describes everything the node does, from power-up to the events it
+sends. Each section links to the detailed page where there is one.
+
+```
+ Meter ──P1──▶ UART ──▶ P1 parser ──┬──▶ Power data ──┬──▶ Power meter page (/power)
+                                    │                 ├──▶ Hourly / monthly / yearly history
+                                    │                 └──▶ Power sensing rules ──▶ Modbus TCP writes
+                                    │                                │
+                                    └──▶ Measurement + alarm events ─┴──▶ Event dispatcher
+                                                                              │
+          ┌──────────────┬──────────────┬──────────┬───────────┬──────────────┼──────────────┐
+          ▼              ▼              ▼          ▼           ▼              ▼              ▼
+     VSCP link      VSCP link        MQTT     Multicast       UDP        Websockets     (statistics)
+     server         client                                              ws1 / ws2
+```
+
+## At a glance
+
+| Area | What the node does |
+| ---- | ------------------ |
+| Meter input | Reads DSMR/P1 ASCII telegrams (DSMR 2.2–5.0.2, Swedish HAN, Belgian e-MUCS and similar) on a UART, checks the CRC16, keeps the latest values. See [HAN P1 parser](p1-parser.md) and [P1/HAN by country](han-p1-standards.md) |
+| Readings | 26 standard values (energy, power, voltage and current per phase) shown live on the [power meter page](power-meter.md) |
+| History | Energy per hour (24 h, RAM) and per month and year (10 years, flash), import and export |
+| Events | VSCP measurement events per configured OBIS item, alarm events on limits. See [VSCP events](vscp-events.md) |
+| Power sensing | Phase current rules that send VSCP events and write Modbus TCP registers or coils. See [Power sensing](power-sensing.md) |
+| Transports | VSCP link protocol server and client, MQTT (with TLS), VSCP multicast, VSCP UDP, VSCP websockets ws1/ws2 |
+| Setup | WiFi provisioning over Bluetooth LE (or SoftAP), web interface with basic authentication |
+| Maintenance | Over-the-air firmware upgrade, backup/restore of settings, factory reset, live logs, node information |
+
+## Start-up
+
+1. Settings are loaded from flash (NVS). Missing settings get their default
+   values, which are then saved.
+2. If the node has no GUID, one is created from the WiFi MAC address:
+   `FF:FF:FF:FF:FF:FF:FF:FE:<MAC, 6 bytes>:00:00`. See [Node GUID](#node-guid).
+3. WiFi starts. A node without WiFi credentials starts
+   [provisioning](#wifi-and-provisioning) first.
+4. The web server starts, then the HAN reader, power sensing, the VSCP link
+   client and the transports that are enabled.
+5. The clock is set by SNTP (`pool.ntp.org`). Until then the meter's own time
+   stamp is used, if it sends one.
+
+## Node GUID
+
+Every VSCP node is identified by a 16-byte GUID. Set it under
+**Configuration → Module**, written as 16 hex bytes separated by colons
+(32 hex digits without colons are also accepted).
+
+- **The two least significant bytes (the last two) must be `00:00`.** The node
+  uses them for its own sources: P1 measurement and alarm events replace the
+  last byte with the item's `guid-lsb`, so one node can appear as up to 256
+  sources (`…:00:00` to `…:00:FF`).
+- Leave the field empty to use the default, built from the WiFi MAC address:
+  `FF:FF:FF:FF:FF:FF:FF:FE:<MAC, 6 bytes>:00:00`.
+- A GUID that is not 16 hex bytes, doesn't end in `00:00`, or is all zero is
+  refused, and none of the module settings are saved. The browser checks the
+  format too.
+- If a stored GUID breaks the rule (for example from an old backup), the
+  Module and HAN P1 Parser pages show a warning and the boot log says so.
+  Restoring a backup with such a GUID keeps the current GUID.
+- Power sensing events and the multicast heartbeat use the GUID unchanged.
+  MQTT topics with `{{guid}}` use the new GUID after a restart.
+
+## WiFi and provisioning
+
+A new node has no WiFi credentials and starts Espressif's network
+provisioning service:
+
+| Setting | Value |
+| ------- | ----- |
+| Transport | Bluetooth LE (default build). SoftAP can be chosen in `menuconfig` |
+| Device name | `PROV_` followed by the last three bytes of the MAC address in hex, for example `PROV_A1B2C3` |
+| Security | Protocomm security version 1 (version 2 can be chosen in `menuconfig`) |
+| Proof of possession | `VSCP-SMART-METER-IF-WiFi` |
+| App | *ESP BLE Prov* (Android, iOS). A QR code for the app is printed on the serial log |
+
+After provisioning the node joins the network and keeps the credentials.
+Under **Configuration → WiFi** you can then set:
+
+- a primary and a secondary (fallback) network
+- a static IPv4 address, netmask, gateway and DNS server instead of DHCP
+
+Only 2.4 GHz networks are supported (ESP32-C3).
+
+## Meter input and readings
+
+The HAN reader runs in its own task:
+
+- UART1, default **GPIO20, 115200 baud, 8N1**. Pin, speed, data bits, parity,
+  stop bits and inversion of the RX line are configurable on the HAN P1
+  Parser page (**Meter input**), so boards without an inverting transistor and
+  older DSMR meters (9600 baud, 7E1) can also be read. The page warns when
+  data arrives but no telegram is recognised, which usually means the
+  inversion is wrong. See [Inverting the input](p1-parser.md#inverting-the-input).
+- A telegram runs from `/` to `!` and is followed by a CRC16. Telegrams with a
+  bad CRC, or longer than 2048 bytes, are dropped and counted. Telegrams
+  without a CRC (DSMR before 4.0) are accepted.
+- If no good telegram arrives for 60 s, all readings are marked as not
+  available.
+- The node's clock is set from the meter's time stamp (`0-0:1.0.0`) when SNTP
+  has not set it.
+
+The 26 standard readings feed the power page, the energy history and the
+power sensing rules. They don't depend on the parser configuration. The
+configuration (`items` and `alarms`, the same JSON format as the
+`vscpl2drv-energy-p1` driver) only decides which VSCP events are sent. See
+[HAN P1 parser](p1-parser.md).
+
+## Energy history
+
+| History | Resolution | Depth | Stored |
+| ------- | ---------- | ----- | ------ |
+| Hourly | 1 hour | 24 hours | RAM (lost at restart) |
+| Monthly / yearly | 1 month | 10 years | Flash, written at most every 6 hours and at each new month |
+
+History is built from the cumulative import (`1.8.0`) and export (`2.8.0`)
+registers. It needs the correct time; see [Power meter page](power-meter.md#time).
+Months start at local midnight in the time zone set by `DEFAULT_TIMEZONE`
+(default Swedish time).
+
+## Events from the node
+
+Events come from three sources:
+
+| Source | Events | Details |
+| ------ | ------ | ------- |
+| P1 parser items | One measurement event per item every `event-interval` seconds (0 = every telegram) | [VSCP events](vscp-events.md) |
+| P1 parser alarms | CLASS1.ALARM Alarm / Alarm reset when a stored value passes a limit | [HAN P1 parser](p1-parser.md) |
+| Power sensing | Any class and type, on over and under transitions, and optionally repeated while over | [Power sensing](power-sensing.md) |
+
+All events carry the node's GUID (measurement and alarm events replace the
+last byte with the item's `guid-lsb`), normal priority, and the UTC date and
+time when the clock is set. Every event goes to every enabled transport. Each
+transport has its own queue, so a slow transport doesn't hold up the others.
+A full queue drops the event for that transport and counts an overrun.
+
+Events received from clients (link server, MQTT subscribe topic, UDP,
+multicast, websockets) are counted. The node does not act on them yet.
+
+## Transports
+
+| Transport | Default | Port | Notes |
+| --------- | ------- | ---- | ----- |
+| VSCP link server | **On** | TCP 9598 | VSCP link protocol for clients such as VSCP Works. Login `vscp` / `secret`. Up to 2 connections at a time. Clients can send and read events, use a receive loop, set filters and masks, and read statistics and node information |
+| VSCP link client | Off | 9598 | The node connects to a remote VSCP server, logs in and sends its events there. Can also fetch events. See [VSCP link client](link-client.md) |
+| MQTT | Off | 1883 | See [MQTT](#mqtt) |
+| Multicast | Off | UDP 9598, group `224.0.23.158` | VSCP multicast frames, TTL 10, optional AES encryption, heartbeat every 60 s |
+| UDP | Off | UDP 33333 | VSCP UDP frames, send and receive switched on separately, default broadcast `255.255.255.255`, optional encryption |
+| Websockets | Off | TCP 8884 | VSCP websocket protocols `/ws1` (text) and `/ws2` (JSON), login `vscp` / `secret`. If the port is set to the web port, the endpoints are served by the web server |
+
+### MQTT
+
+| Setting | Default |
+| ------- | ------- |
+| Broker | `mqtt://`, port 1883, optional user name and password |
+| TLS | Off. CA certificate, client certificate and client key (PEM) can be set |
+| Client id | `vscp-smp1` |
+| Publish topic | `vscp/{{guid}}/{{class}}/{{type}}/{{sindex}}` |
+| Subscribe topic | `vscp-smp1/{{guid}}` |
+| Payload format | JSON (also XML, VSCP string or binary frame) |
+| QoS / retain | 0 / off |
+| Log topic | `vscp-smp1/{{guid}}/log` (used when MQTT logging is selected) |
+
+Topics can contain these tags:
+
+| Tag | Replaced with |
+| --- | ------------- |
+| `{{node}}` | Node name |
+| `{{guid}}` | Node GUID |
+| `{{evguid}}` | Event GUID |
+| `{{class}}`, `{{type}}` | Event class and type |
+| `{{nickname}}`, `{{evnickname}}` | Node / event nickname (last two GUID bytes) |
+| `{{sindex}}` | Sensor index of a measurement event |
+
+### Encryption
+
+UDP and multicast frames can be encrypted with AES using the node's 16-byte
+security key (**Configuration → Module**). The key and the encryption level
+must match on the receiving side. The multicast heartbeat is always sent
+unencrypted.
+
+## Power sensing
+
+Up to 8 rules watch L1, L2, L3 or the highest phase current. A rule goes
+**over** when the current has been above a limit for a set time and back to
+**normal** when it has been at or below a (lower or equal) limit for a set
+time. Each change can send a VSCP event (optionally repeated every few
+seconds while over) and write a holding register or coil on one Modbus TCP
+server. See [Power sensing](power-sensing.md).
+
+## Web interface
+
+The web server runs on port 80 with basic authentication (default `vscp` /
+`secret`). The main menu has the power meter, configuration, node
+information, live logs, firmware upgrade and restart. The configuration menu
+has one page per area. See [Web interface](web-interface.md) and, for the
+JSON endpoints used by the pages, [HTTP API](http-api.md).
+
+## Logging
+
+| Output | Notes |
+| ------ | ----- |
+| Serial | Always on (USB serial/JTAG and UART0 TX) |
+| Live logs page | `/logs` shows the log as it is written |
+| UDP | Log lines sent to a log server (default port 514) |
+| MQTT | Log lines published to the MQTT log topic |
+
+The log level (none, error, warning, info, debug, verbose) and output are set
+under **Configuration → Logging**.
+
+## Maintenance
+
+| Function | Where | Notes |
+| -------- | ----- | ----- |
+| Firmware upgrade | **Firmware Upgrade** | From a URL (default `http://vscp.org/firmware/vscp-smart-p1/firmware.bin`) or by uploading a `.bin` file. Two 1856 KB OTA slots; the node restarts into the new image and settings are kept |
+| Backup | **Configuration → Backup** | Downloads all module, WiFi and transport settings as JSON. Passwords, the security key and MQTT certificates are encrypted in the file |
+| Restore | **Configuration → Restore** | Loads a backup file |
+| Factory defaults | **Configuration → Set factory defaults** | Erases the module, web, transport and logging settings (NVS namespace `config`) and restarts. The GUID goes back to the default built from the MAC address. The WiFi credentials, P1 parser configuration, power sensing rules and energy history are kept |
+| Node information | **Node Information** | Chip and flash, ESP-IDF and application version, heap, reset reason, restart count, uptime, GUID, event counters, WiFi and IP details, encryption level |
+| Restart | **Restart** | |
+
+!> Backup/restore does not yet include the HAN P1 parser configuration or the
+power sensing rules. Copy them from their pages (or `/p1config.json` and
+`/psenseconfig.json`) to keep them.
+
+## Settings storage
+
+All settings are kept in the ESP32 NVS flash partition. They survive restarts
+and firmware upgrades.
+
+| Namespace / key | Contents |
+| --------------- | -------- |
+| `config` | Module, WiFi networks, web, transports, logging, statistics |
+| `p1` / `config` | HAN P1 parser configuration (JSON) |
+| `psense` / `config` | Power sensing configuration (JSON) |
+| `energy` | Monthly and yearly energy history |
+| (ESP-IDF WiFi) | Credentials from provisioning |
+
+## LEDs and button
+
+| Item | Current firmware |
+| ---- | ---------------- |
+| WiFi LED | Blinks the *connecting* pattern from start |
+| Status LED | Blinks the *factory reset* pattern from start |
+| Button (GPIO0, BOOT) | Created, but has no action yet. Holding it while resetting starts the ROM download mode |
+
+?> The firmware drives the LEDs on GPIO2 and GPIO4 (development board). On the
+HAN board the LEDs are on GPIO0 and GPIO1. LED status patterns are not
+finished yet.
+
+## Defaults
+
+| Setting | Default |
+| ------- | ------- |
+| Node name | `VSCP Smart meter i/f` |
+| Zone / subzone | 0 / 0 |
+| Web | Port 80, `vscp` / `secret` |
+| VSCP link server | On, port 9598, `vscp` / `secret` |
+| VSCP link client | Off, port 9598, `admin` / `secret` |
+| MQTT | Off |
+| Multicast | Off, `224.0.23.158:9598`, heartbeat on |
+| UDP | Off, `255.255.255.255:33333` |
+| Websockets | Off, port 8884, `vscp` / `secret` |
+| Encryption | None |
+| Time server | `pool.ntp.org` |
+| Time zone | `CET-1CEST,M3.5.0,M10.5.0/3` |
+
+!> Change the default passwords before the node is on a network others can use.
+
+[filename](./bottom-copyright.md ':include')

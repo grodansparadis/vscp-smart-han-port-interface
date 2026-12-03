@@ -25,6 +25,18 @@
 .p1-help code{color:#edf6f7}
 .p1-help summary{cursor:pointer;color:#f7c66b;font-weight:700}
 .p1-help td{padding:4px 8px;font-size:.82rem}
+.p1-in{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0 10px}
+.p1-in label{display:block;font-size:.82rem;color:#9eb4b8}
+.p1-in input,.p1-in select{margin:4px 0 10px;padding:9px}
+.p1-check{display:flex;align-items:center;margin:2px 0 6px;font-size:.92rem}
+.p1-check input{margin:0 8px 0 0}
+.p1-guid{font-family:monospace;font-size:.92rem;color:#edf6f7;word-break:break-all}
+.p1-gtab{margin:6px 0 0;font-size:.82rem}
+.p1-gtab td,.p1-gtab th{padding:5px 8px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}
+.p1-gtab th{color:#9eb4b8;font-weight:400}
+.p1-gtab td.g{font-family:monospace;white-space:nowrap}
+.p1-gtab b{color:#f7c66b}
+.p1-hint{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:rgba(232,191,99,.12);border:1px solid rgba(232,191,99,.35);color:#f7c66b;font-size:.88rem}
 </style>
 
 <fieldset>
@@ -41,6 +53,48 @@
   <details>
     <summary class="p1-line">Last telegram</summary>
     <pre class="p1-tel" id="p1-telegram">No telegram received yet.</pre>
+  </details>
+</fieldset>
+
+<fieldset>
+  <legend>Meter input</legend>
+  <div class="p1-in">
+    <div><label>RX GPIO<input id="in-gpio" type="number" min="0" max="48" /></label></div>
+    <div><label>Speed (baud)<select id="in-baud">
+      <option>115200</option><option>57600</option><option>38400</option><option>19200</option>
+      <option>9600</option><option>4800</option><option>2400</option><option>1200</option></select></label></div>
+    <div><label>Data bits<select id="in-bits"><option>8</option><option>7</option></select></label></div>
+    <div><label>Parity<select id="in-parity"><option value="N">None</option><option value="E">Even</option>
+      <option value="O">Odd</option></select></label></div>
+    <div><label>Stop bits<select id="in-stop"><option>1</option><option>2</option></select></label></div>
+  </div>
+  <label class="p1-check"><input type="checkbox" id="in-invert" />Invert the meter input</label>
+  <p class="p1-help">P1 data is sent with <b>inverted</b> logic. Boards that invert it in hardware (the HAN board,
+    with transistor Q1) need this <b>off</b>. Turn it <b>on</b> if the data line goes straight to the ESP32
+    (for example with R10 fitted instead of Q1). DSMR 4 and 5 use 115200 8N1; DSMR 2.2 and 3 use 9600 7E1.</p>
+  <div class="p1-btns">
+    <button type="button" class="bgrn" id="in-save">Save input settings</button>
+  </div>
+  <p class="p1-msg" id="in-msg" role="status"></p>
+  <p class="p1-hint" id="in-hint" hidden></p>
+</fieldset>
+
+<fieldset>
+  <legend>Event GUID</legend>
+  <p class="p1-line">Node GUID: <span class="p1-guid" id="g-node">—</span></p>
+  <p class="p1-hint" id="g-problem" hidden></p>
+  <p class="p1-help">P1 measurement and alarm events are sent from the node's global GUID with the
+    <b>least significant byte</b> (the last one) replaced by the item's <code>guid-lsb</code>. Each item
+    can so appear as its own source, for example one per meter value, while the first 15 bytes always
+    identify this node. The node GUID must end in <code>00:00</code>; it is set under
+    <a href="/cfgmodule">Configuration → Module</a>. Alarms use the <code>guid-lsb</code> of the item they
+    watch. The table follows the configuration in the editor below.</p>
+  <details>
+    <summary class="p1-line">Event GUID per item</summary>
+    <table class="p1-gtab">
+      <thead><tr><th>Item</th><th>guid-lsb</th><th>Event GUID</th></tr></thead>
+      <tbody id="g-items"></tbody>
+    </table>
   </details>
 </fieldset>
 
@@ -66,14 +120,21 @@
         Alarms are always checked on every telegram.</td></tr>
       <tr><td><code>items[]</code></td><td><code>token</code> OBIS code (matched at the start of the line), <code>description</code>,
         <code>vscp-class</code> (10, 60, 65, 1040 or 1060), <code>vscp-type</code>, <code>sensorindex</code>,
-        <code>guid-lsb</code>, <code>zone</code>, <code>subzone</code>, <code>factor</code> (value is multiplied by it),
+        <code>guid-lsb</code> (0-255, see below), <code>zone</code>, <code>subzone</code>, <code>factor</code> (value is multiplied by it),
         <code>units</code> (meter unit to VSCP unit code, e.g. <code>{"kW": 0}</code>; case is ignored),
         <code>store</code> (name used by alarms).</td></tr>
       <tr><td><code>alarms[]</code></td><td><code>type</code> "on" (CLASS1.ALARM, Alarm) or "off" (Alarm reset),
         <code>variable</code> (an item's <code>store</code>), <code>op</code> "&gt;" or "&lt;", <code>value</code>
         (compared with the value after <code>factor</code>), <code>one-shot</code>, <code>alarm-byte</code>,
         <code>zone</code>, <code>subzone</code>. An alarm is sent when the condition becomes true; it is sent
-        again after the condition has been false, unless <code>one-shot</code> is set.</td></tr>
+        again after the condition has been false, unless <code>one-shot</code> is set. The alarm event is sent
+        from the event GUID of the item it watches.</td></tr>
+      <tr><td><code>guid-lsb</code></td><td>Least significant byte of the event GUID, 0-255. Events are sent from the
+        node GUID (set under <a href="/cfgmodule">Configuration → Module</a>, always ending in <code>00:00</code>)
+        with its last byte replaced by this value: with node GUID <code>…:E5:F6:00:00</code> and
+        <code>"guid-lsb": 4</code> the item sends from <code>…:E5:F6:00:04</code>. Give each item its own value
+        to let receivers tell the meter values apart by GUID; items may also share one and be told apart by
+        class, type and <code>sensorindex</code>. The resulting GUIDs are listed under <b>Event GUID</b> above.</td></tr>
     </table>
   </details>
 </fieldset>
@@ -82,8 +143,32 @@
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
-  var msg = $('p1-msg'), ta = $('p1-json');
-  function say(kind, text) { msg.dataset.kind = kind; msg.textContent = text; }
+  var msg = $('p1-msg'), ta = $('p1-json'), dirty = false;
+  function sayTo(el, kind, text) { el.dataset.kind = kind; el.textContent = text; }
+  function say(kind, text) { sayTo(msg, kind, text); }
+  ta.addEventListener('input', function () { dirty = true; guidTable(); });
+
+  /* Event GUID per item: node GUID with the last byte = guid-lsb */
+  var nodeGuid = '';
+  function hex2(n) { return ('0' + (Number(n) & 0xff).toString(16).toUpperCase()).slice(-2); }
+  function guidTable() {
+    var tb = $('g-items'), items = [];
+    try { items = (JSON.parse(ta.value).items || []); } catch (e) { return; } /* keep the last table while typing */
+    tb.textContent = '';
+    items.forEach(function (it) {
+      var tr = document.createElement('tr'), lsb = it['guid-lsb'] != null ? it['guid-lsb'] : 0;
+      var c1 = document.createElement('td'), c2 = document.createElement('td'), c3 = document.createElement('td');
+      c1.textContent = (it.description || '') + (it.token ? ' (' + it.token + ')' : '');
+      c2.textContent = lsb;
+      c3.className = 'g';
+      if (nodeGuid) {
+        c3.textContent = nodeGuid.slice(0, 45);
+        var b = document.createElement('b'); b.textContent = hex2(lsb); c3.appendChild(b);
+      } else c3.textContent = '—';
+      tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3);
+      tb.appendChild(tr);
+    });
+  }
 
   /* Pretty print with one item / alarm per line, like the driver's files */
   function format(obj) {
@@ -100,12 +185,66 @@
     return '{\n' + out.join(',\n') + '\n}\n';
   }
   function show(text) {
-    try { ta.value = format(JSON.parse(text)); } catch (e) { ta.value = text; }
+    try { var c = JSON.parse(text); ta.value = format(c); fillInput(c.serial || {}); } catch (e) { ta.value = text; }
+    dirty = false;
+    guidTable();
   }
+
+  /* Meter input fields <-> "serial" section */
+  function setSel(el, v) {
+    v = String(v);
+    if (!Array.prototype.some.call(el.options, function (o) { return o.value === v; })) {
+      var o = document.createElement('option'); o.textContent = v; el.appendChild(o);
+    }
+    el.value = v;
+  }
+  function fillInput(ser) {
+    $('in-gpio').value = ser['rx-gpio'] != null ? ser['rx-gpio'] : 20;
+    setSel($('in-baud'), ser.baudrate || 115200);
+    setSel($('in-bits'), ser.bits || 8);
+    $('in-parity').value = String(ser.parity || 'N').toUpperCase();
+    setSel($('in-stop'), ser.stopbits || 1);
+    $('in-invert').checked = !!ser['rx-invert'];
+  }
+  function readInput() {
+    var gpio = Number($('in-gpio').value);
+    if ($('in-gpio').value === '' || !Number.isInteger(gpio) || gpio < 0) throw new Error('RX GPIO must be a pin number');
+    return { 'rx-gpio': gpio, baudrate: Number($('in-baud').value), bits: Number($('in-bits').value),
+             parity: $('in-parity').value, stopbits: Number($('in-stop').value), 'rx-invert': $('in-invert').checked };
+  }
+  function mergeSerial(cfg, ser) {
+    cfg.serial = cfg.serial || {};
+    Object.keys(ser).forEach(function (k) { cfg.serial[k] = ser[k]; });
+    return cfg;
+  }
+
+  /* Save only the input settings, on top of the saved configuration */
+  $('in-save').onclick = function () {
+    var out = $('in-msg'), ser;
+    try { ser = readInput(); } catch (e) { sayTo(out, 'err', e.message); return; }
+    sayTo(out, '', 'Saving…');
+    fetch('/p1config.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (cfg) {
+        return fetch('/docfgp1', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(mergeSerial(cfg, ser)) });
+      })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
+      .then(function (js) {
+        if (!js.ok) { sayTo(out, 'err', js.error || 'Failed'); return; }
+        sayTo(out, 'ok', 'Saved. The input has been set up again; counting starts from zero.');
+        if (!dirty) { load('/p1config.json'); return; }
+        /* Keep the user's unsaved edits, but bring their serial section up to date */
+        try { ta.value = format(mergeSerial(JSON.parse(ta.value), ser)); } catch (e) {}
+        say('', 'The editor has unsaved changes. Its serial section was updated to the new input settings.');
+        status();
+      })
+      .catch(function (e) { sayTo(out, 'err', 'Could not save: ' + e.message); });
+  };
   function load(url, note) {
     return fetch(url, { cache: 'no-store' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-      .then(function (t) { show(t); if (note) say('ok', note); })
+      .then(function (t) { show(t); dirty = (url !== '/p1config.json'); if (note) say('ok', note); })
       .catch(function (e) { say('err', 'Could not load: ' + e.message); });
   }
   function post(url, body, okText) {
@@ -139,7 +278,20 @@
         if (s['crc-errors'] || s.overflows) $('p1-crc-box').setAttribute('data-bad', ''); else $('p1-crc-box').removeAttribute('data-bad');
         $('p1-ev').textContent = s.events;
         $('p1-hdr').textContent = s.header || '—';
-        $('p1-in').textContent = 'GPIO' + s['rx-gpio'] + ', ' + s.baudrate + ' baud';
+        $('p1-in').textContent = 'GPIO' + s['rx-gpio'] + ', ' + s.baudrate + ' ' + s.bits + s.parity + s.stopbits +
+          (s['rx-invert'] ? ', inverted' : ', not inverted');
+        var hint = '';
+        if (s['input-telegrams'] === 0 && s['input-bytes'] >= 2048)
+          hint = 'Data is arriving (' + s['input-bytes'] + ' bytes) but no telegram has been recognised with these ' +
+                 'settings. Try toggling "Invert the meter input", then check the speed and format.';
+        else if (s['input-bytes'] === 0 && s.age < 0)
+          hint = 'No data from the meter yet. Check the cable and that the grid company has opened the HAN/P1 port.';
+        $('in-hint').hidden = !hint;
+        if (s.guid && s.guid !== nodeGuid) { nodeGuid = s.guid; $('g-node').textContent = nodeGuid; guidTable(); }
+        $('g-problem').hidden = !s['guid-problem'];
+        $('g-problem').textContent = s['guid-problem'] ? 'The node GUID is not valid: ' + s['guid-problem'] +
+          '. Correct it under Configuration → Module.' : '';
+        $('in-hint').textContent = hint;
         $('p1-src').textContent = (s.stored ? 'saved' : 'built in defaults') + ', ' + s.items + ' items, ' + s.alarms + ' alarms';
         $('p1-err-line').hidden = !s['last-error'];
         $('p1-err').textContent = s['last-error'];

@@ -16,7 +16,7 @@
   - tools/decode-ble-guid-ip-from-btmon.py
   - tools/decode-ble-guid-ip-from-bluetoothctl.py
 - Documentation:
-  - docs/ble-wifi-coexistence-guid-ip.md
+  - docs/ble-advertising.md (moved to the top docs folder)
 
 ### Changed
 

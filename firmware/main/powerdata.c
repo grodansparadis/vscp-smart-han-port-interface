@@ -189,6 +189,27 @@ power_data_set(power_channel_t ch, double value)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+// power_data_get
+//
+
+bool
+power_data_get(power_channel_t ch, double *value, int64_t *age_ms)
+{
+  if (((int) ch < 0) || ((int) ch >= POWER_CH_COUNT) || (NULL == value) || !lock()) {
+    return false;
+  }
+  bool valid     = s_valid[ch] && (s_last_us >= 0);
+  *value         = s_value[ch];
+  int64_t last_us = s_last_us;
+  unlock();
+
+  if (NULL != age_ms) {
+    *age_ms = (last_us < 0) ? -1 : (esp_timer_get_time() - last_us) / 1000;
+  }
+  return valid;
+}
+
+///////////////////////////////////////////////////////////////////////////////
 // power_data_commit
 //
 

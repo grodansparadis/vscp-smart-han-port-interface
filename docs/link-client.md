@@ -87,3 +87,5 @@ numbers in decimal or `0x` hex.
 | Login failed (user name or password) | User name and password, and that the user may log in from the node's address |
 | Server refused event | The user needs the right to send events, or the server's filter rejects them |
 | Connection to *host:port* lost | Network or server restart. The client reconnects by itself |
+
+[filename](./bottom-copyright.md ':include')

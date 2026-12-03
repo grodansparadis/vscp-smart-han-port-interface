@@ -1,4 +1,9 @@
-# BLE + Wi-Fi Coexistence and GUID/IP Advertising
+# BLE advertising of GUID and IP
+
+!> This page describes BLE advertising and the `WIFIPS` provisioning command
+from an earlier firmware. **The current firmware does not advertise the GUID
+and IP over BLE and does not handle `WIFIPS`.** BLE is used for provisioning
+only. The page is kept as a design note for when the feature returns.
 
 This document describes the project-specific behavior implemented in this firmware for running BLE and Wi-Fi at the same time on ESP32-C3, and how GUID + IPv4 are broadcast over BLE advertising payloads.
 
@@ -62,7 +67,7 @@ The selected mode is persisted in NVS key wifiPsMode and applied on next boot.
 
 Use:
 
-- tools/decode-ble-guid-ip.py "AA BB CC ..."
+- firmware/tools/decode-ble-guid-ip.py "AA BB CC ..."
 - echo "AA BB CC ..." | tools/decode-ble-guid-ip.py --stdin
 
 Supported payload sizes:
@@ -75,36 +80,38 @@ Supported payload sizes:
 Use:
 
 - btmon | tee /tmp/btmon.log
-- tools/decode-ble-guid-ip-from-btmon.py --file /tmp/btmon.log
+- firmware/tools/decode-ble-guid-ip-from-btmon.py --file /tmp/btmon.log
 
 The btmon parser auto-extracts candidate payloads and prints decoded GUID/IP.
 
 If btmon monitor mode is not permitted on your host, use the bluetoothctl fallback:
 
-- tools/decode-ble-guid-ip-from-bluetoothctl.py --mac A0:76:4E:45:9E:7E --scan-time 15
+- firmware/tools/decode-ble-guid-ip-from-bluetoothctl.py --mac A0:76:4E:45:9E:7E --scan-time 15
 
 You can also parse saved bluetoothctl text:
 
-- tools/decode-ble-guid-ip-from-bluetoothctl.py --file /tmp/bluetoothctl-info.txt
+- firmware/tools/decode-ble-guid-ip-from-bluetoothctl.py --file /tmp/bluetoothctl-info.txt
 
 ## End-to-End Validation
 
 Use the helper script:
 
-- tools/validate-coex-flow.sh --port /dev/ttyUSB0 --monitor
+- firmware/tools/validate-coex-flow.sh --port /dev/ttyUSB0 --monitor
 
 The script performs build + flash and prints a coexistence checklist, including payload decode steps.
 
 ## Relevant Source Files
 
-- main/main.c
-- main/main.h
-- main/CMakeLists.txt
-- tools/validate-coex-flow.sh
-- tools/decode-ble-guid-ip.py
-- tools/decode-ble-guid-ip-from-btmon.py
+- firmware/main/main.c
+- firmware/main/main.h
+- firmware/main/CMakeLists.txt
+- firmware/tools/validate-coex-flow.sh
+- firmware/tools/decode-ble-guid-ip.py
+- firmware/tools/decode-ble-guid-ip-from-btmon.py
 
 ## Notes
 
 - Current advertising data is encoded as 22-byte manufacturer data with CompanyID(2) + GUID(16) + IPv4(4).
 - Default Company ID in this firmware is 0xFFFF and should be replaced with an assigned value for production devices.
+
+[filename](./bottom-copyright.md ':include')
