@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261203 | akhe | Averaging of power, current and voltage over the event interval |
 | 261203 | akhe | Meters reported to work (from esphome-p1reader) added to the introduction |
 | 261203 | akhe | Warnings about M-Bus ports (27 V) and input capacitance (C6), binary HDLC format detection |
 | 261203 | akhe | Hardware page updated for board revision C: GPIO9 pull-up and Boot jumper, RXD fix, connectors, power, strapping pins and flashing |

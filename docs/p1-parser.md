@@ -140,6 +140,27 @@ every telegram, as the driver does. A meter that sends every second with 26
 items would then produce 26 events a second, so the default is `10`.
 [Alarms](#alarms) are checked on every telegram regardless.
 
+#### Averaging
+
+With an interval longer than the meter's telegram interval, several readings
+arrive between two events. For instantaneous values (power, current and
+voltage, OBIS codes `x.7.x`) the event carries the **average** of all
+readings since the previous event, so short peaks and dips are part of the
+value instead of being lost. Cumulative values (energy totals, `x.8.x`) are
+sent as the **latest** reading, since an average of a running total makes no
+sense. Set `average` on an item to change this.
+
+Example: the meter sends every second and `event-interval` is 10. The
+power event then carries the mean of the last 10 readings, while the energy
+event carries the meter reading at that moment. With `event-interval` 0 every
+reading is sent as it is.
+
+The average is taken after `factor`. It starts again when the configuration is
+saved. If an averaged item's `token` is a short prefix that matches several lines in
+one telegram, those lines are averaged together: use a full OBIS code such as
+`1-0:21.7.0`, or set `"average": false`. [Alarms](#alarms) and the power
+page always use each telegram's own values.
+
 ### items
 
 One entry per reading to send as a VSCP event.
@@ -156,6 +177,7 @@ One entry per reading to send as a VSCP event.
 | `factor` | | The meter value is multiplied by this. Use 1000 to send kW as W |
 | `units` | | Map from the meter's unit to a VSCP unit code, e.g. `{"kW": 0}`. Case is ignored |
 | `store` | | Name used by alarms |
+| `average` | `true` for `x.7.x`, else `false` | Send the average of the readings since the last event instead of the latest one. See [Averaging](#averaging) |
 
 If the meter's unit is not in `units`, unit code 0 is used and a warning is
 logged once.

@@ -126,7 +126,7 @@ Events come from three sources:
 
 | Source | Events | Details |
 | ------ | ------ | ------- |
-| P1 parser items | One measurement event per item every `event-interval` seconds (0 = every telegram) | [VSCP events](vscp-events.md) |
+| P1 parser items | One measurement event per item every `event-interval` seconds (0 = every telegram). Power, current and voltage are averaged over the interval | [VSCP events](vscp-events.md) |
 | P1 parser alarms | CLASS1.ALARM Alarm / Alarm reset when a stored value passes a limit | [HAN P1 parser](p1-parser.md) |
 | Power sensing | Any class and type, on over and under transitions, and optionally repeated while over | [Power sensing](power-sensing.md) |
 

@@ -92,7 +92,10 @@ typedef struct {
   uint8_t nunits;
   char unit_name[HAN_MAX_UNITS][P1_UNIT_MAX];
   uint8_t unit_code[HAN_MAX_UNITS];
+  bool average;     // Send the average over the event interval instead of the latest value
   bool unit_warned; // Runtime: warned about a unit not in "units"
+  double sum;       // Runtime: sum of values since the last event (average)
+  uint32_t count;   // Runtime: number of values in sum
 } han_item_t;
 
 typedef struct {
@@ -263,6 +266,26 @@ parse_item(const cJSON *j, han_item_t *it, char *err, size_t n, int index)
       !get_u8(j, "subzone", &it->subzone, 0, err, n, where)) {
     return false;
   }
+  // Average over the event interval: default on for instantaneous values
+  // (OBIS group C.7.x: power, current, voltage), off for cumulative values
+  // (C.8.x: energy), where an average makes no sense.
+  {
+    const char *c = strchr(it->token, ':');
+    c             = (NULL != c) ? c + 1 : it->token;
+    while (isdigit((unsigned char) *c)) {
+      c++;
+    }
+    it->average = (0 == strncmp(c, ".7", 2));
+  }
+  const cJSON *ja = cJSON_GetObjectItemCaseSensitive(j, "average");
+  if (NULL != ja) {
+    if (!cJSON_IsBool(ja)) {
+      snprintf(err, n, "%s: \"average\" must be true or false", where);
+      return false;
+    }
+    it->average = cJSON_IsTrue(ja);
+  }
+
   if ((VSCP_CLASS1_MEASUREMENT == it->vclass) && (it->sensorindex > 7)) {
     snprintf(err, n, "%s: sensorindex must be 0-7 for vscp-class 10", where);
     return false;
@@ -735,8 +758,19 @@ on_line(const p1_line_t *l, void *pctx)
       continue;
     }
     double value = l->number * it->factor;
+    if (it->average) {
+      it->sum += value;
+      it->count++;
+    }
     if (ctx->send) {
-      send_measurement(it, value, l->unit);
+      if (it->average && (it->count > 0)) {
+        send_measurement(it, it->sum / (double) it->count, l->unit);
+        it->sum   = 0;
+        it->count = 0;
+      }
+      else {
+        send_measurement(it, value, l->unit);
+      }
     }
     if ('\0' != it->store[0]) {
       check_alarms(ctx->cfg, it, value);

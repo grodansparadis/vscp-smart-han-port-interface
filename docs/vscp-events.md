@@ -1,7 +1,8 @@
 # VSCP events
 
 The node sends one event per configured [item](p1-parser.md#items) every
-`event-interval` seconds, and alarm events when an
+`event-interval` seconds (power, current and voltage as the
+[average](p1-parser.md#averaging) over the interval), and alarm events when an
 [alarm](p1-parser.md#alarms) condition starts. Events go to every enabled
 transport: clients connected to the VSCP link server, the
 [VSCP link client](link-client.md), MQTT, multicast, UDP and websockets.

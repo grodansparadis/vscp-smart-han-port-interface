@@ -117,12 +117,15 @@
         <code>rx-gpio</code> (meter data pin), <code>rx-invert</code> (true if the data line is not inverted in hardware).
         HAN/P1 is 115200 8N1.</td></tr>
       <tr><td><code>event-interval</code></td><td>Seconds between measurement events, 0 = every telegram.
-        Alarms are always checked on every telegram.</td></tr>
+        Power, current and voltage are sent as the average over the interval, energy totals as the latest
+        value (see <code>average</code>). Alarms are always checked on every telegram.</td></tr>
       <tr><td><code>items[]</code></td><td><code>token</code> OBIS code (matched at the start of the line), <code>description</code>,
         <code>vscp-class</code> (10, 60, 65, 1040 or 1060), <code>vscp-type</code>, <code>sensorindex</code>,
         <code>guid-lsb</code> (0-255, see below), <code>zone</code>, <code>subzone</code>, <code>factor</code> (value is multiplied by it),
         <code>units</code> (meter unit to VSCP unit code, e.g. <code>{"kW": 0}</code>; case is ignored),
-        <code>store</code> (name used by alarms).</td></tr>
+        <code>store</code> (name used by alarms), <code>average</code> (true: send the average of the values since
+        the last event, false: the latest value; default true for <code>x.7.x</code> codes such as power, current and
+        voltage, false for others such as the <code>x.8.x</code> energy totals).</td></tr>
       <tr><td><code>alarms[]</code></td><td><code>type</code> "on" (CLASS1.ALARM, Alarm) or "off" (Alarm reset),
         <code>variable</code> (an item's <code>store</code>), <code>op</code> "&gt;" or "&lt;", <code>value</code>
         (compared with the value after <code>factor</code>), <code>one-shot</code>, <code>alarm-byte</code>,
