@@ -5,6 +5,8 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261203 | akhe | Schematic of revision C added to the hardware page |
+| 261203 | akhe | Repeater: pass the meter data on to a second P1 device |
 | 261203 | akhe | Averaging of power, current and voltage over the event interval |
 | 261203 | akhe | Meters reported to work (from esphome-p1reader) added to the introduction |
 | 261203 | akhe | Warnings about M-Bus ports (27 V) and input capacitance (C6), binary HDLC format detection |

@@ -15,6 +15,22 @@ The board has two copper layers. The smallest hole is 0.3 mm (the vias under
 the ESP32 module), so it can be made with standard two-layer settings, for
 example at JLCPCB.
 
+## Schematic
+
+[![Schematic, revision C](images/schema_rev_c.png)](images/schema_rev_c.png)
+
+*Schematic of revision C. Click to enlarge, or open the
+[PDF](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/kicad/schema_rev_c.pdf)
+for full detail.*
+
+| Area in the schematic | Contents |
+| --------------------- | -------- |
+| Bottom left | Meter connector J1, input transistor Q1 with R1 and R3 |
+| Bottom middle | Power: regulator U2 (R-78B3.3), C2 and C5 |
+| Top middle | ESP32-C3-WROOM-02 module U1 with decoupling C3, C4 and optional C6 |
+| Left | Reset (J2, R2, C1) and the two-colour LED (J3, R4, R5) |
+| Right | USB debug connector J4 (R6, R7), strapping pull-ups R8–R10 and the Boot jumper J5 |
+
 ## Changes in revision C
 
 - **GPIO9 pull-up and Boot jumper.** R10 (10 kΩ) pulls GPIO9 up, so the
@@ -117,6 +133,27 @@ board up), and remove the J5 short. The module now waits in download mode
 and `idf.py flash` works through J4. After flashing, reset with J2 to start
 the new firmware. When the firmware is already running, `idf.py flash` over
 USB usually resets into download mode by itself, without J5.
+
+## Repeater output
+
+The firmware can pass the meter data on to a second P1 device (see
+[Sharing the port](p1-parser.md#sharing-the-port-with-a-second-device)).
+Board revision C has **no output stage** for this. To add one, mirror the input
+stage:
+
+| Part | Connection |
+| ---- | ---------- |
+| NPN transistor (BC847 or similar) | Emitter to GND, collector to the data pin (5) of the second device's RJ12 socket |
+| Base resistor, about 4.7 kΩ | From the repeater GPIO (for example GPIO21, which is free on rev C) to the base |
+| GND | To pins 3 and 6 of the second device's socket |
+| Data request (pin 2) | Not needed: this board always sends |
+
+The second device pulls the data line up itself, as it would on a meter.
+With this stage, leave **Invert the repeater output** off: the ESP32's idle
+high turns the transistor on, which gives the low idle level of a P1 line.
+
+Only connect +5 V (pin 1) to the second device if the meter can supply both
+within its 250 mA. A second device with its own power supply is safer.
 
 ## Opening the design in KiCad
 
