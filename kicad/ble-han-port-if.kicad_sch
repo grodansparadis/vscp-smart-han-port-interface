@@ -3156,7 +3156,7 @@
 		)
 		(uuid "52a165f2-9b47-41a0-b1d7-bbd3e0fd7054")
 	)
-	(text "Reservoar Capacitor\n100 µF to 220 µF\n(mount if needed)"
+	(text "Reservoar Capacitor\n47 µF to 100 µF\n(mount if needed)"
 		(exclude_from_sim no)
 		(at 168.91 40.64 0)
 		(effects
@@ -4446,7 +4446,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10uF"
+		(property "Value" "10uF (50V)"
 			(at 113.9952 159.893 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -4468,7 +4468,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MC78L06A-D.pdf"
+		(property "Datasheet" ""
 			(at 111.76 158.75 0)
 			(hide yes)
 			(show_name no)
@@ -8611,7 +8611,7 @@
 				)
 			)
 		)
-		(property "Datasheet" "https://www.onsemi.com/pub/Collateral/MC78L06A-D.pdf"
+		(property "Datasheet" "https://recom-power.com/en/products/switching-regulators/switching-regulators-sip/rec-p-R-783.3-0.5.html?1"
 			(at 130.81 151.13 0)
 			(hide yes)
 			(show_name no)
