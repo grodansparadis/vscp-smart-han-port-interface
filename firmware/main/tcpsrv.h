@@ -31,6 +31,7 @@
 #define __TCPSRV__
 
 #include <stdbool.h>
+#include <esp_tls.h>
 #include <vscp.h>
 #include <vscp-fifo.h>
 #include <vscp-firmware-helper.h>
@@ -73,6 +74,7 @@
 */
 typedef struct _ctx {
   vscp_link_ctx_t link;         // VSCP link protocol context (link.user_data points back here)
+  esp_tls_t *tls;               // TLS session, NULL for a plain-text connection
   volatile bool bInUse;         // Slot is taken by a client task
   bool bDiscard;                // Dropping the rest of an over-long line
   size_t size;                  // Number of characters in buf

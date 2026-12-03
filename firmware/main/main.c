@@ -65,6 +65,7 @@
 #include <lwip/sockets.h>
 #include <lwip/ip4_addr.h>
 #include <nvs_flash.h>
+#include <esp_random.h>
 
 #include <network_provisioning/manager.h>
 
@@ -157,6 +158,7 @@ node_persistent_config_t g_persistent = {
 
   .enableVscpLink = DEFAULT_VSCP_LINK_ENABLE,
   .vscplinkPort   = DEFAULT_VSCP_LINK_PORT,
+  .vscplinkTls    = DEFAULT_VSCP_LINK_TLS,
   .vscplinkUser   = DEFAULT_VSCP_LINK_USER,
   .vscplinkPw     = DEFAULT_VSCP_LINK_PASSWORD,
 
@@ -310,6 +312,44 @@ node_guid_default(uint8_t *guid)
   memset(guid, 0xff, 7);
   guid[7] = 0xfe;
   esp_efuse_mac_get_default(guid + 8); // 6 bytes, guid[14..15] stay 0
+}
+
+esp_err_t
+node_setup_code(char *code, size_t size)
+{
+  // No 0/O and 1/I/L, so the code is easy to read from a log or a label
+  static const char alphabet[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+  if ((NULL == code) || (size < NODE_SETUP_CODE_LEN + 1)) {
+    return ESP_ERR_INVALID_ARG;
+  }
+
+  nvs_handle_t h;
+  esp_err_t rv = nvs_open("prov", NVS_READWRITE, &h);
+  if (ESP_OK != rv) {
+    ESP_LOGE(TAG, "Could not open NVS for the setup code (%s)", esp_err_to_name(rv));
+    code[0] = '\0';
+    return rv;
+  }
+
+  size_t len = size;
+  rv         = nvs_get_str(h, "pop", code, &len);
+  if ((ESP_OK != rv) || (NODE_SETUP_CODE_LEN != strlen(code))) {
+    // First start: make a code with the hardware random number generator
+    for (int i = 0; i < NODE_SETUP_CODE_LEN; i++) {
+      code[i] = alphabet[esp_random() % (sizeof(alphabet) - 1)];
+    }
+    code[NODE_SETUP_CODE_LEN] = '\0';
+    rv                        = nvs_set_str(h, "pop", code);
+    if (ESP_OK == rv) {
+      rv = nvs_commit(h);
+    }
+    if (ESP_OK != rv) {
+      ESP_LOGE(TAG, "Could not store the setup code (%s)", esp_err_to_name(rv));
+    }
+  }
+  nvs_close(h);
+  return rv;
 }
 
 size_t
@@ -889,6 +929,16 @@ initPersistentStorage(void)
                          TAG,
                          "%d");
 
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "vscplinkTls",
+                         g_persistent.vscplinkTls,
+                         DEFAULT_VSCP_LINK_TLS,
+                         TAG,
+                         "%d");
+
   NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "vscplinkUser", g_persistent.vscplinkUser, DEFAULT_VSCP_LINK_USER, TAG);
   NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "vscplinkPw", g_persistent.vscplinkPw, DEFAULT_VSCP_LINK_PASSWORD, TAG);
 
@@ -1135,6 +1185,35 @@ initPersistentStorage(void)
 
   NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "websockUser", g_persistent.websockUser, DEFAULT_WEBSOCKETS_USER, TAG);
   NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "websockPw", g_persistent.websockPw, DEFAULT_WEBSOCKETS_PASSWORD, TAG);
+
+  // * * * One-time switch to encrypted UDP and multicast * * *
+  //
+  // Older firmware stored encryption off for UDP and multicast, and
+  // encryption level None. Turn encryption on once, with the AES variant of
+  // the stored key, and remember that this is done so a later choice to turn
+  // it off is kept.
+  uint8_t encrypt_on_done = 0;
+  if (ESP_OK != nvs_get_u8(g_nvsHandle, "encOnDone", &encrypt_on_done) || !encrypt_on_done) {
+    g_persistent.bUdpEncrypt   = true;
+    g_persistent.bMcastEncrypt = true;
+    if ((VSCP_ENCRYPTION_NONE == g_persistent.encryptLvl) ||
+        (node_key_len(g_persistent.encryptLvl) != g_persistent.pmkLen)) {
+      g_persistent.encryptLvl = node_key_encryption();
+    }
+    if ((ESP_OK == nvs_set_u8(g_nvsHandle, "bUdpEncrypt", g_persistent.bUdpEncrypt)) &&
+        (ESP_OK == nvs_set_u8(g_nvsHandle, "bMcastEncrypt", g_persistent.bMcastEncrypt)) &&
+        (ESP_OK == nvs_set_u8(g_nvsHandle, "encryptLvl", g_persistent.encryptLvl)) &&
+        (ESP_OK == nvs_set_u8(g_nvsHandle, "encOnDone", 1))) {
+      ESP_LOGW(TAG,
+               "Encryption switched on for UDP and multicast (level %u, %u-byte key). "
+               "Receivers need the same key",
+               g_persistent.encryptLvl,
+               g_persistent.pmkLen);
+    }
+    else {
+      ESP_LOGE(TAG, "Could not store the encryption settings");
+    }
+  }
 
   //////////////////////////////////////////////////////////////////////////////////////
   // Commit written value.
@@ -2115,7 +2194,11 @@ app_main(void)
      *   - this should be a string with length > 0
      *   - NULL if not used
      */
-    const char *pop = "VSCP-SMART-METER-IF-WiFi";
+    // Random per node, made once and kept in NVS (see node_setup_code)
+    static char s_pop[NODE_SETUP_CODE_LEN + 1];
+    node_setup_code(s_pop, sizeof(s_pop));
+    const char *pop = s_pop;
+    ESP_LOGW(TAG, "WiFi setup code (proof of possession): %s", pop);
     /*
      * If the pop is allocated dynamically, then it should be valid till
      * the provisioning process is running.

@@ -5,6 +5,8 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261203 | akhe | New page: Security, explained for non-experts. Backup file secrets described as scrambled, not encrypted. Random WiFi setup code per node. TLS for the VSCP link server. Known weak spots |
+| 261203 | akhe | Nodes from older firmware get encryption switched on for UDP and multicast once, at the first start |
 | 261203 | akhe | UDP and multicast encrypted by default, AES-128, AES-192 or AES-256 set on the Module page. Websocket login uses the AES variant of the key length, and ws1 binary replies and events are encrypted like the client's frames. P1 parser alarms: an "on" and "off" alarm with the same variable and alarm byte form a pair (one Alarm reset per Alarm) |
 | 261203 | akhe | New pages: What is VSCP, and Examples (alarms, load shedding with multicast), with diagrams |
 | 261203 | akhe | Schematic of revision C added to the hardware page |

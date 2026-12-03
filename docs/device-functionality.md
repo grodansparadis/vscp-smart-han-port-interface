@@ -73,8 +73,8 @@ provisioning service:
 | Transport | Bluetooth LE (default build). SoftAP can be chosen in `menuconfig` |
 | Device name | `PROV_` followed by the last three bytes of the MAC address in hex, for example `PROV_A1B2C3` |
 | Security | Protocomm security version 1 (version 2 can be chosen in `menuconfig`) |
-| Proof of possession | `VSCP-SMART-METER-IF-WiFi` |
-| App | *ESP BLE Prov* (Android, iOS). A QR code for the app is printed on the serial log |
+| Proof of possession (setup code) | Eight random characters per node, made on the first start and kept in NVS (namespace `prov`). Printed in the serial log while waiting for setup, and shown on the **Node Information** page. Factory defaults keep it; erasing the flash makes a new one. See [Security](security.md#wifi-setup) |
+| App | *ESP BLE Prov* (Android, iOS). A QR code for the app, including the setup code, is printed on the serial log |
 
 After provisioning the node joins the network and keeps the credentials.
 Under **Configuration → WiFi** you can then set:
@@ -143,7 +143,7 @@ multicast, websockets) are counted. The node does not act on them yet.
 
 | Transport | Default | Port | Notes |
 | --------- | ------- | ---- | ----- |
-| VSCP link server | **On** | TCP 9598 | VSCP link protocol for clients such as VSCP Works. Login `vscp` / `secret`. Up to 2 connections at a time. Clients can send and read events, use a receive loop, set filters and masks, and read statistics and node information |
+| VSCP link server | **On** | TCP 9598 | VSCP link protocol for clients such as VSCP Works. Login `vscp` / `secret`. Up to 2 connections at a time. Clients can send and read events, use a receive loop, set filters and masks, and read statistics and node information. Optional TLS with a self-signed certificate the node makes itself (EC P-256, kept in NVS namespace `linktls`); see [Security](security.md#encrypting-the-link-server-tls) |
 | VSCP link client | Off | 9598 | The node connects to a remote VSCP server, logs in and sends its events there. Can also fetch events. See [VSCP link client](link-client.md) |
 | MQTT | Off | 1883 | See [MQTT](#mqtt) |
 | Multicast | Off | UDP 9598, group `224.0.23.158` | VSCP multicast frames, TTL 10, AES encryption (on by default), heartbeat every 60 s |
@@ -189,6 +189,13 @@ key and the **Encryption level** set under **Configuration → Module**:
 Each transport's page also has an **Enable Encryption** box (on by default)
 to turn encryption off for that transport. Receivers must use the same key.
 
+?> **Nodes set up with older firmware** had encryption off. The first time
+the new firmware starts, it switches encryption on for UDP and multicast
+once, with the AES variant that fits the stored key (AES-128 for the
+default key), and logs it. If you turn encryption off afterwards, that
+choice is kept. Set the same key on your receivers, or turn encryption off
+again.
+
 - The key must have the length the level needs. The Module page doesn't
   save a key and level that don't match, and says what is wrong. If they
   don't match after restoring a backup, the node doesn't send UDP and
@@ -213,7 +220,8 @@ to turn encryption off for that transport. Receivers must use the same key.
   of the key's length; other frames are rejected.
 
 !> The default key is the same on every VSCP device. Set your own key under
-**Configuration → Module**, and the same key on the receivers.
+**Configuration → Module**, and the same key on the receivers. See
+[Making a key](security.md#making-a-key).
 
 An example receiver in Python, with decryption, is in the
 [load shedding example](examples.md#_3-receivers).
@@ -252,7 +260,7 @@ under **Configuration → Logging**.
 | Function | Where | Notes |
 | -------- | ----- | ----- |
 | Firmware upgrade | **Firmware Upgrade** | From a URL (default `http://vscp.org/firmware/vscp-smart-p1/firmware.bin`) or by uploading a `.bin` file. Two 1856 KB OTA slots; the node restarts into the new image and settings are kept |
-| Backup | **Configuration → Backup** | Downloads all module, WiFi and transport settings as JSON. Passwords, the security key and MQTT certificates are encrypted in the file |
+| Backup | **Configuration → Backup** | Downloads all module, WiFi and transport settings as JSON. Passwords, the security key and MQTT certificates are scrambled in the file, not strongly encrypted: keep the file private. See [Security](security.md#backup-file) |
 | Restore | **Configuration → Restore** | Loads a backup file |
 | Factory defaults | **Configuration → Set factory defaults** | Erases the module, web, transport and logging settings (NVS namespace `config`) and restarts. The GUID goes back to the default built from the MAC address. The WiFi credentials, P1 parser configuration, power sensing rules and energy history are kept |
 | Node information | **Node Information** | Chip and flash, ESP-IDF and application version, heap, reset reason, restart count, uptime, GUID, event counters, WiFi and IP details, encryption level |
@@ -295,7 +303,7 @@ The pins depend on the chip the firmware is built for:
 | Node name | `VSCP Smart meter i/f` |
 | Zone / subzone | 0 / 0 |
 | Web | Port 80, `vscp` / `secret` |
-| VSCP link server | On, port 9598, `vscp` / `secret` |
+| VSCP link server | On, port 9598, `vscp` / `secret`, TLS off |
 | VSCP link client | Off, port 9598, `admin` / `secret` |
 | MQTT | Off |
 | Multicast | Off, `224.0.23.158:9598`, encryption on, heartbeat on |
@@ -305,6 +313,6 @@ The pins depend on the chip the firmware is built for:
 | Time server | `pool.ntp.org` |
 | Time zone | `CET-1CEST,M3.5.0,M10.5.0/3` |
 
-!> Change the default passwords before the node is on a network others can use.
+!> Change the default passwords before the node is on a network others can use. See [Security](security.md) for what the node protects and what you should do.
 
 [filename](./bottom-copyright.md ':include')

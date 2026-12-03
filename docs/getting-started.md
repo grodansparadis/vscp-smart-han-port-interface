@@ -32,7 +32,15 @@ Press `Ctrl-]` to leave the monitor.
 On first start the node has no WiFi credentials and starts provisioning
 over Bluetooth LE (or a SoftAP, depending on the build configuration).
 Use Espressif's *ESP BLE Prov* app (Android or iOS) to give the node your
-network name and password. A QR code for the app is printed in the log.
+network name and password. The app asks for the node's setup code, which
+is printed in the log together with a QR code for the app:
+
+```
+W (1234) main: WiFi setup code (proof of possession): K7MXQ2PA
+```
+
+Every node has its own code. Write it on a label on the node: you need it
+again to move the node to another WiFi network (see [Security](security.md#wifi-setup)).
 
 When the node has joined the network, its address is printed in the log:
 

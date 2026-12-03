@@ -1,0 +1,65 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 520' width='900' height='520' font-family='Helvetica, Arial, sans-serif'>
+<title>Which connections are hidden from others on your network</title>
+<defs><marker id='ai' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#1f2d3a'/></marker><marker id='ag' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2e9e6b'/></marker><marker id='ab' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#2f6fb0'/></marker><marker id='ar' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c0392b'/></marker><marker id='aa' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#c27c0e'/></marker><marker id='am' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#5b6b7a'/></marker><marker id='ap' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='#7a4fb0'/></marker></defs>
+<rect x='1' y='1' width='898' height='518' rx='10' fill='#ffffff' stroke='#d0d7de'/>
+<text x='450' y='32' font-size='17' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>Who can read what travels on your home network?</text>
+<rect x='330' y='210' width='240' height='100' rx='8' fill='#e6f5ee' stroke='#2e9e6b' stroke-width='1.6'/>
+<text x='450.0' y='247.0' font-size='15' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>HAN port interface</text>
+<text x='450.0' y='266.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>your security key,</text>
+<text x='450.0' y='285.0' font-size='12.5' fill='#5b6b7a' text-anchor='middle' font-weight='normal'>passwords</text>
+<rect x='30' y='70' width='250' height='56' rx='8' fill='#e6f5ee' stroke='#2e9e6b' stroke-width='1.6'/>
+<path d='M50,96 v-6 a6,6 0 0 1 12,0 v6' fill='none' stroke='#2e9e6b' stroke-width='2.4'/>
+<rect x='47' y='96' width='18' height='14' rx='2' fill='#2e9e6b'/>
+<text x='80' y='94' font-size='13.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>UDP and multicast</text>
+<text x='80' y='113' font-size='12' fill='#5b6b7a' text-anchor='start' font-weight='normal'>encrypted with the key (default)</text>
+<line x1='280' y1='98' x2='330' y2='260' stroke='#2e9e6b' stroke-width='1.4'/>
+<rect x='30' y='150' width='250' height='56' rx='8' fill='#e6f5ee' stroke='#2e9e6b' stroke-width='1.6'/>
+<path d='M50,176 v-6 a6,6 0 0 1 12,0 v6' fill='none' stroke='#2e9e6b' stroke-width='2.4'/>
+<rect x='47' y='176' width='18' height='14' rx='2' fill='#2e9e6b'/>
+<text x='80' y='174' font-size='13.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>Websocket login</text>
+<text x='80' y='193' font-size='12' fill='#5b6b7a' text-anchor='start' font-weight='normal'>encrypted with the key</text>
+<line x1='280' y1='178' x2='330' y2='260' stroke='#2e9e6b' stroke-width='1.4'/>
+<rect x='30' y='230' width='250' height='56' rx='8' fill='#e6f5ee' stroke='#2e9e6b' stroke-width='1.6'/>
+<path d='M50,256 v-6 a6,6 0 0 1 12,0 v6' fill='none' stroke='#2e9e6b' stroke-width='2.4'/>
+<rect x='47' y='256' width='18' height='14' rx='2' fill='#2e9e6b'/>
+<text x='80' y='254' font-size='13.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>VSCP link server with TLS</text>
+<text x='80' y='273' font-size='12' fill='#5b6b7a' text-anchor='start' font-weight='normal'>encrypted by TLS, when turned on</text>
+<line x1='280' y1='258' x2='330' y2='260' stroke='#2e9e6b' stroke-width='1.4'/>
+<rect x='30' y='310' width='250' height='56' rx='8' fill='#e6f5ee' stroke='#2e9e6b' stroke-width='1.6'/>
+<path d='M50,336 v-6 a6,6 0 0 1 12,0 v6' fill='none' stroke='#2e9e6b' stroke-width='2.4'/>
+<rect x='47' y='336' width='18' height='14' rx='2' fill='#2e9e6b'/>
+<text x='80' y='334' font-size='13.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>MQTT with TLS</text>
+<text x='80' y='353' font-size='12' fill='#5b6b7a' text-anchor='start' font-weight='normal'>encrypted by TLS, when set up</text>
+<line x1='280' y1='338' x2='330' y2='260' stroke='#2e9e6b' stroke-width='1.4'/>
+<rect x='620' y='70' width='260' height='56' rx='8' fill='#fbeaea' stroke='#c0392b' stroke-width='1.6'/>
+<path d='M640,96 v-6 a6,6 0 0 1 12,0 v-3' fill='none' stroke='#c0392b' stroke-width='2.4' transform='rotate(-25 652 90)'/>
+<rect x='637' y='96' width='18' height='14' rx='2' fill='#c0392b'/>
+<text x='670' y='94' font-size='13.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>Web pages and their password</text>
+<text x='670' y='113' font-size='12' fill='#5b6b7a' text-anchor='start' font-weight='normal'>plain HTTP: readable</text>
+<line x1='620' y1='98' x2='570' y2='260' stroke='#c0392b' stroke-width='1.4'/>
+<rect x='620' y='150' width='260' height='56' rx='8' fill='#fbeaea' stroke='#c0392b' stroke-width='1.6'/>
+<path d='M640,176 v-6 a6,6 0 0 1 12,0 v-3' fill='none' stroke='#c0392b' stroke-width='2.4' transform='rotate(-25 652 170)'/>
+<rect x='637' y='176' width='18' height='14' rx='2' fill='#c0392b'/>
+<text x='670' y='174' font-size='13.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>Link client, link server w/o TLS</text>
+<text x='670' y='193' font-size='12' fill='#5b6b7a' text-anchor='start' font-weight='normal'>plain text: readable</text>
+<line x1='620' y1='178' x2='570' y2='260' stroke='#c0392b' stroke-width='1.4'/>
+<rect x='620' y='230' width='260' height='56' rx='8' fill='#fbeaea' stroke='#c0392b' stroke-width='1.6'/>
+<path d='M640,256 v-6 a6,6 0 0 1 12,0 v-3' fill='none' stroke='#c0392b' stroke-width='2.4' transform='rotate(-25 652 250)'/>
+<rect x='637' y='256' width='18' height='14' rx='2' fill='#c0392b'/>
+<text x='670' y='254' font-size='13.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>MQTT without TLS</text>
+<text x='670' y='273' font-size='12' fill='#5b6b7a' text-anchor='start' font-weight='normal'>plain text: readable</text>
+<line x1='620' y1='258' x2='570' y2='260' stroke='#c0392b' stroke-width='1.4'/>
+<rect x='620' y='310' width='260' height='56' rx='8' fill='#fbeaea' stroke='#c0392b' stroke-width='1.6'/>
+<path d='M640,336 v-6 a6,6 0 0 1 12,0 v-3' fill='none' stroke='#c0392b' stroke-width='2.4' transform='rotate(-25 652 330)'/>
+<rect x='637' y='336' width='18' height='14' rx='2' fill='#c0392b'/>
+<text x='670' y='334' font-size='13.5' fill='#1f2d3a' text-anchor='start' font-weight='bold'>Multicast heartbeat</text>
+<text x='670' y='353' font-size='12' fill='#5b6b7a' text-anchor='start' font-weight='normal'>always readable: "I am here"</text>
+<line x1='620' y1='338' x2='570' y2='260' stroke='#c0392b' stroke-width='1.4'/>
+<path d='M64,410 v-6 a6,6 0 0 1 12,0 v6' fill='none' stroke='#2e9e6b' stroke-width='2.4'/>
+<rect x='61' y='410' width='18' height='14' rx='2' fill='#2e9e6b'/>
+<text x='92' y='422' font-size='13' fill='#1f2d3a' text-anchor='start' font-weight='normal'>Locked: someone listening on the network sees only scrambled data</text>
+<path d='M64,448 v-6 a6,6 0 0 1 12,0 v-3' fill='none' stroke='#c0392b' stroke-width='2.4' transform='rotate(-25 76 442)'/>
+<rect x='61' y='448' width='18' height='14' rx='2' fill='#c0392b'/>
+<text x='92' y='460' font-size='13' fill='#1f2d3a' text-anchor='start' font-weight='normal'>Open: someone on the same network can read it, passwords included</text>
+<text x='450' y='500' font-size='13' fill='#1f2d3a' text-anchor='middle' font-weight='bold'>That is why the node belongs on a home network you trust, not on the internet.</text>
+</svg>

@@ -68,6 +68,7 @@
 #include "urldecode.h"
 
 #include "mqtt.h"
+#include "tcpsrv_tls.h"
 #include "main.h"
 #include "vscp-ws1.h"
 #include "websocksrv.h"
@@ -736,6 +737,13 @@ info_get_handler(httpd_req_t *req)
     sprintf(buf, "<tr><td class=\"name\">GUID:</td><td class=\"prop\">%s</td></tr>", bufguid);
     httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
     free(bufguid);
+  }
+
+  // WiFi setup code, so it can be written on a label for a later setup
+  char setup_code[NODE_SETUP_CODE_LEN + 1];
+  if (ESP_OK == node_setup_code(setup_code, sizeof(setup_code))) {
+    sprintf(buf, "<tr><td class=\"name\">WiFi setup code:</td><td class=\"prop\">%s</td></tr>", setup_code);
+    httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
   }
 
   // -------------------------------------------------------------------------
@@ -2362,6 +2370,7 @@ config_backup_get_handler(httpd_req_t *req)
 
   cJSON_AddNumberToObject(persistent, "enableVscpLink", g_persistent.enableVscpLink);
   cJSON_AddNumberToObject(persistent, "vscplinkPort", g_persistent.vscplinkPort);
+  cJSON_AddNumberToObject(persistent, "vscplinkTls", g_persistent.vscplinkTls);
   cJSON_AddStringToObject(persistent, "vscplinkUser", g_persistent.vscplinkUser);
   backup_add_encrypted_str_field(persistent, "vscplinkPw", g_persistent.vscplinkPw);
 
@@ -2586,6 +2595,7 @@ static esp_err_t save_persistent_to_nvs(void)
 
   rv |= nvs_set_u8(g_nvsHandle, "enableVscpLink", g_persistent.enableVscpLink);
   rv |= nvs_set_u16(g_nvsHandle, "vscplinkPort", g_persistent.vscplinkPort);
+  rv |= nvs_set_u8(g_nvsHandle, "vscplinkTls", g_persistent.vscplinkTls);
   rv |= nvs_set_str(g_nvsHandle, "vscplinkUser", g_persistent.vscplinkUser);
   rv |= nvs_set_str(g_nvsHandle, "vscplinkPw", g_persistent.vscplinkPw);
 
@@ -2821,6 +2831,7 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_secret_str(persistent, "webPassword", g_persistent.webPassword, sizeof(g_persistent.webPassword));
   backup_json_get_u8(persistent, "enableVscpLink", &g_persistent.enableVscpLink);
   backup_json_get_u16(persistent, "vscplinkPort", &g_persistent.vscplinkPort);
+  backup_json_get_u8(persistent, "vscplinkTls", &g_persistent.vscplinkTls);
   backup_json_get_str(persistent, "vscplinkUser", g_persistent.vscplinkUser, sizeof(g_persistent.vscplinkUser));
   backup_json_get_secret_str(persistent, "vscplinkPw", g_persistent.vscplinkPw, sizeof(g_persistent.vscplinkPw));
   backup_json_get_u8(persistent, "enableLinkCli", &g_persistent.enableLinkCli);
@@ -3846,8 +3857,33 @@ config_vscplink_get_handler(httpd_req_t *req)
   sprintf(buf, "Password:<input type=\"password\" name=\"password\" value=\"%s\" >", g_persistent.vscplinkPw);
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
+  // TLS
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"tls\" value=\"true\" %s><label for=\"lr\"> Use TLS "
+          "(encrypted; clients must connect with TLS)</label><br>",
+          g_persistent.vscplinkTls ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
   sprintf(buf, "<button class=\"bgrn bgrn:hover\">Save</button></fieldset></form></div>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  // Certificate fingerprint, so a client can check it is talking to this node
+  char *fp = (char *) malloc(LINKTLS_FINGERPRINT_LEN + 1);
+  if ((NULL != fp) && (ESP_OK == linktls_fingerprint(fp, LINKTLS_FINGERPRINT_LEN + 1))) {
+    httpd_resp_send_chunk(req,
+                          "<div><p>TLS certificate SHA-256 fingerprint (compare it with what your client "
+                          "shows the first time it connects):</p><p style=\"font-family:monospace;"
+                          "word-break:break-all\">",
+                          HTTPD_RESP_USE_STRLEN);
+    httpd_resp_send_chunk(req, fp, HTTPD_RESP_USE_STRLEN);
+    httpd_resp_send_chunk(req,
+                          "</p><form class=\"button\" action='/docfgvscplink' method='get' "
+                          "onsubmit=\"return confirm('Make a new certificate? Clients that trust the old "
+                          "one must be told the new fingerprint.')\"><input type=\"hidden\" name=\"newcert\" "
+                          "value=\"1\"><button class=\"bred\">New certificate</button></form></div>",
+                          HTTPD_RESP_USE_STRLEN);
+  }
+  free(fp);
 
   sprintf(buf, WEBPAGE_CONFIG_END_TEMPLATE, web_ui_version(appDescr), g_persistent.nodeName);
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
@@ -3880,25 +3916,45 @@ do_config_vscplink_get_handler(httpd_req_t *req)
       ESP_LOGD(TAG, "Found URL query => %s", buf);
       char *param = malloc(WEBPAGE_PARAM_SIZE);
       if (NULL == param) {
+        free(buf);
         return ESP_ERR_NO_MEM;
+      }
+
+      // "New certificate" button: only that, leave the other settings alone
+      if (ESP_OK == httpd_query_key_value(buf, "newcert", param, WEBPAGE_PARAM_SIZE)) {
+        rv = linktls_new_certificate();
+        ESP_LOGW(TAG, "New TLS certificate for the link server: %s", esp_err_to_name(rv));
         free(param);
+        free(buf);
+        const char *resp =
+          "<html><head><meta charset='utf-8'><meta http-equiv=\"refresh\" content=\"2;url=cfgvscplink\" "
+          "/><style>" WEBPAGE_STYLE_CSS "</style></head><body><h2 class=\"name\">making a new certificate..."
+          "</h2></body></html>";
+        httpd_resp_send(req, resp, HTTPD_RESP_USE_STRLEN);
+        return ESP_OK;
       }
 
       // Enable
       if (ESP_OK == (rv = httpd_query_key_value(buf, "enable", param, WEBPAGE_PARAM_SIZE))) {
         ESP_LOGD(TAG, "Found query parameter => enable=%s", param);
-        if (NULL != strstr(param, "true")) {
-          g_persistent.enableVscpLink = true;
-        }
+        g_persistent.enableVscpLink = (NULL != strstr(param, "true"));
       }
       else {
         g_persistent.enableVscpLink = false;
       }
 
-      // Write changed value to persistent storage
-      rv = nvs_set_u8(g_nvsHandle, "vscplinkEnable", g_persistent.enableVscpLink);
+      // Write changed value to persistent storage (same key as the loader)
+      rv = nvs_set_u8(g_nvsHandle, "enableVscpLink", g_persistent.enableVscpLink);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to update vscp link srv enable [%s]", esp_err_to_name(rv));
+      }
+
+      // TLS, used from the next connection on
+      g_persistent.vscplinkTls = (ESP_OK == httpd_query_key_value(buf, "tls", param, WEBPAGE_PARAM_SIZE)) &&
+                                 (NULL != strstr(param, "true"));
+      rv = nvs_set_u8(g_nvsHandle, "vscplinkTls", g_persistent.vscplinkTls);
+      if (rv != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to update vscp link srv TLS [%s]", esp_err_to_name(rv));
       }
 
       // port
@@ -3953,22 +4009,6 @@ do_config_vscplink_get_handler(httpd_req_t *req)
       }
       else {
         ESP_LOGE(TAG, "Error getting VSCP link srv password => rv=%d", rv);
-      }
-
-      // key
-      if (ESP_OK == (rv = httpd_query_key_value(buf, "key", param, WEBPAGE_PARAM_SIZE))) {
-        ESP_LOGD(TAG, "Found query parameter => key=%s", param);
-        memset(g_persistent.pmk, 0, 32);
-        vscp_fwhlp_hex2bin(g_persistent.pmk, 32, param);
-
-        // Write changed value to persistent storage
-        rv = nvs_set_blob(g_nvsHandle, "vscp_key", g_persistent.pmk, sizeof(g_persistent.pmk));
-        if (rv != ESP_OK) {
-          ESP_LOGE(TAG, "Failed to write VSCP link key to nvs. rv=%d", rv);
-        }
-      }
-      else {
-        ESP_LOGE(TAG, "Error getting VSCP link key => rv=%d", rv);
       }
 
       rv = nvs_commit(g_nvsHandle);

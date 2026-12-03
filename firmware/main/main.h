@@ -208,6 +208,7 @@ typedef struct {
 #define DEFAULT_VSCP_LINK_PORT     9598
 #define DEFAULT_VSCP_LINK_USER     "vscp"
 #define DEFAULT_VSCP_LINK_PASSWORD "secret"
+#define DEFAULT_VSCP_LINK_TLS      false // Off so existing plain-text clients keep working
 
 #define DEFAULT_LINKCLI_ENABLE   false
 #define DEFAULT_LINKCLI_HOST     ""
@@ -304,6 +305,7 @@ typedef struct {
   // VSCP link protocol
   uint8_t enableVscpLink; // Enable VSCP link protocol
   uint16_t vscplinkPort;  // VSCP link protocol port
+  uint8_t vscplinkTls;    // Link server uses TLS (self-signed certificate)
   char vscplinkUser[32];  // VSCP link protocol user
   char vscplinkPw[32];    // VSCP link protocol password
 
@@ -410,6 +412,23 @@ node_guid_check(const uint8_t *guid);
  */
 bool
 node_guid_parse(uint8_t *guid, const char *str);
+
+#define NODE_SETUP_CODE_LEN 8 // WiFi setup code (proof of possession), characters
+
+/**
+ * @fn node_setup_code
+ * @brief The node's WiFi setup code (proof of possession for provisioning)
+ *
+ * Eight characters, made with the hardware random number generator on the
+ * first start and kept in NVS namespace "prov". Factory defaults keep it;
+ * erasing the flash makes a new one.
+ *
+ * @param code Receives the code, null terminated
+ * @param size Size of code, at least NODE_SETUP_CODE_LEN + 1
+ * @return ESP_OK, or an NVS error
+ */
+esp_err_t
+node_setup_code(char *code, size_t size);
 
 /**
  * @fn node_key_len

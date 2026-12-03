@@ -9,7 +9,7 @@ browser. The default user name is `vscp` and the default password `secret`.
 | ------ | ---- | ------------ |
 | Power Meter | `/power` | Live readings and energy history. See [Power meter page](power-meter.md) |
 | Configuration | `/config` | All settings, see below |
-| Node Information | `/info` | System, application, event and connection information |
+| Node Information | `/info` | System, application, event and connection information, and the node's [WiFi setup code](security.md#wifi-setup) |
 | Live Logs | `/logs` | The node's log output, updated live |
 | Firmware Upgrade | `/upgrade` | Upgrade from a URL or upload a firmware file |
 | Restart | `/reset` | Restart the node |
@@ -23,7 +23,7 @@ browser. The default user name is `vscp` and the default password `secret`.
 | Power Sensing | Phase current limits that send VSCP events and write Modbus TCP registers. See [Power sensing](power-sensing.md) |
 | WiFi | Primary and secondary network, static IP |
 | Web interface | Port, user name and password |
-| VSCP Link Srv | VSCP link protocol server (TCP, port 9598) |
+| VSCP Link Srv | VSCP link protocol server (TCP, port 9598): enable, user name, password, **Use TLS**. Shows the TLS certificate fingerprint and has a **New certificate** button. See [Security](security.md#encrypting-the-link-server-tls) |
 | VSCP Link Client | Connect to a remote VSCP server and send it the events. See [VSCP link client](link-client.md) |
 | MQTT | Broker, topics, format, TLS |
 | Multicast | VSCP multicast (port 9598), heartbeat |

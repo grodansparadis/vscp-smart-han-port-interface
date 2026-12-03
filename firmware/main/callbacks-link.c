@@ -112,6 +112,20 @@ vscp_link_callback_write_client(vscp_link_ctx_t *pctx, const char *msg)
     return VSCP_ERROR_PARAMETER;
   }
 
+  // TLS connection: esp_tls_conn_write() sends it all or fails
+  ctx_t *pctx_srv = (ctx_t *) pctx->user_data;
+  if ((NULL != pctx_srv) && (NULL != pctx_srv->tls)) {
+    if (0 == pctx->sock) {
+      return VSCP_ERROR_ERROR;
+    }
+    ssize_t n = esp_tls_conn_write(pctx_srv->tls, msg, len);
+    if (n != (ssize_t) len) {
+      ESP_LOGE(TAG, "write_client: TLS write failed (%d)", (int) n);
+      return VSCP_ERROR_ERROR;
+    }
+    return VSCP_ERROR_SUCCESS;
+  }
+
   // send() may write fewer bytes than requested; loop until all is sent.
   const uint8_t *p = (const uint8_t *) msg;
   while (len > 0) {

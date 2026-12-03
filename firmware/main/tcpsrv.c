@@ -63,6 +63,7 @@
 #include <vscp.h>
 
 #include "tcpsrv.h"
+#include "tcpsrv_tls.h"
 
 /*
   Keep-alive idle time. In idle time without receiving any data from peer,
@@ -144,6 +145,43 @@ setContextDefaults(ctx_t *pctx)
 // }
 
 ///////////////////////////////////////////////////////////////////////////////
+// client_read
+//
+// recv() for a plain or a TLS connection. Returns the number of bytes, 0 when
+// the client closed the connection, -1 on a timeout (nothing to read yet) and
+// -2 on an error.
+//
+
+static int
+client_read(ctx_t *pctx, char *buf, size_t size)
+{
+  if (NULL != pctx->tls) {
+    ssize_t n = esp_tls_conn_read(pctx->tls, buf, size);
+    if (n > 0) {
+      return (int) n;
+    }
+    if (0 == n) {
+      return 0;
+    }
+    if ((ESP_TLS_ERR_SSL_WANT_READ == n) || (ESP_TLS_ERR_SSL_WANT_WRITE == n)) {
+      return -1;
+    }
+    ESP_LOGE(TAG, "TLS read failed -0x%04X", (unsigned) -n);
+    return -2;
+  }
+
+  int rv = recv(pctx->link.sock, buf, size, 0);
+  if (rv >= 0) {
+    return rv;
+  }
+  if ((EAGAIN == errno) || (EWOULDBLOCK == errno)) {
+    return -1;
+  }
+  ESP_LOGE(TAG, "Error occurred during receiving: errno %d", errno);
+  return -2;
+}
+
+///////////////////////////////////////////////////////////////////////////////
 // client_task
 //
 
@@ -168,19 +206,31 @@ client_task(void *pvParameters)
   tv.tv_usec = 500000;
   setsockopt(pctx->link.sock, SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv, sizeof tv);
 
+  // TLS: the handshake runs here, so a slow client doesn't hold up the
+  // accept loop. On failure the connection is closed below.
+  if (g_persistent.vscplinkTls) {
+    pctx->tls = linktls_session_create(pctx->link.sock);
+    if (NULL == pctx->tls) {
+      shutdown(pctx->link.sock, 0);
+      close(pctx->link.sock);
+      pctx->link.sock = 0;
+    }
+  }
+
   // Greet client
-  vscp_link_connect(&pctx->link);
+  if (pctx->link.sock) {
+    vscp_link_connect(&pctx->link);
+  }
 
   while (pctx->link.sock) {
 
     // Read command from client
-    rv = recv(pctx->link.sock, rxbuf, sizeof(rxbuf), 0);
-    if (rv < 0) {
-      if ((EAGAIN == errno) || (EWOULDBLOCK == errno)) {
-        vscp_link_idle_worker(&pctx->link); // Handle rcvloop etc
-        continue;
-      }
-      ESP_LOGE(TAG, "Error occurred during receiving: errno %d", errno);
+    rv = client_read(pctx, rxbuf, sizeof(rxbuf));
+    if (-1 == rv) {
+      vscp_link_idle_worker(&pctx->link); // Handle rcvloop etc
+      continue;
+    }
+    else if (rv < 0) {
       break;
     }
     else if (0 == rv) {
@@ -237,7 +287,12 @@ client_task(void *pvParameters)
   tr_tcpsrv[id].open = false;
   transport_flush_queue(tr_tcpsrv[id].event_queue);
 
-  // Close the socket unless "quit" already did
+  // Free the TLS session (leaves the socket open), then close the socket
+  // unless "quit" already did
+  if (NULL != pctx->tls) {
+    esp_tls_server_session_delete(pctx->tls);
+    pctx->tls = NULL;
+  }
   if (pctx->link.sock) {
     shutdown(pctx->link.sock, 0);
     close(pctx->link.sock);

@@ -11,3 +11,7 @@ CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
 
 # Required by main/websrv.c and main/websocksrv.c
 CONFIG_HTTPD_WS_SUPPORT=y
+
+# Required by main/tcpsrv.c: the TLS link server makes a self-signed certificate
+CONFIG_MBEDTLS_X509_CREATE_C=y
+CONFIG_MBEDTLS_X509_CRT_WRITE_C=y

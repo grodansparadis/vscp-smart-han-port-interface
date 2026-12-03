@@ -387,7 +387,8 @@ script print `load OFF`. Put the limit back afterwards.
 - **Load shedding is a convenience, not a protection.** The main fuse still
   protects the installation. The node reads the meter every 1–10 s, and
   each rule waits its over time before acting.
-- **Encryption keeps strangers out, within limits.** Only a device with the
+- **Encryption keeps strangers out, within limits** (see
+  [How the encryption works](security.md#how-the-encryption-works)). Only a device with the
   key can make events that the receivers accept, and the readings can't be
   read by others on the network. But a recorded frame can be sent again
   later, and the key is shared by all your devices. Use it on a network you
