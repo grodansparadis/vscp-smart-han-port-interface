@@ -39,9 +39,9 @@
         "other_text_thickness": 0.15,
         "other_text_upright": false,
         "pads": {
-          "drill": 0.0,
-          "height": 4.0,
-          "width": 4.0
+          "drill": 0.3,
+          "height": 0.8,
+          "width": 0.8
         },
         "silk_line_width": 0.12,
         "silk_text_italic": false,
@@ -79,11 +79,7 @@
       ],
       "drc_exclusions": [
         [
-          "courtyards_overlap|117801240|113049999|6603fda0-22eb-4ded-ae50-f5849768bb7c|7a1a2fc5-1fe8-447d-8b0c-3ebd3d7c18ff",
-          ""
-        ],
-        [
-          "items_not_allowed|120000000|115000000|7a1a2fc5-1fe8-447d-8b0c-3ebd3d7c18ff|00000000-0000-0000-0000-000000000000",
+          "lib_footprint_mismatch|123020000|97510000|27838731-0656-4a7c-8565-424104ac52ec|00000000-0000-0000-0000-000000000000",
           ""
         ]
       ],
@@ -170,7 +166,7 @@
         "min_microvia_drill": 0.1,
         "min_resolved_spokes": 2,
         "min_silk_clearance": 0.0,
-        "min_text_height": 0.8,
+        "min_text_height": 0.6,
         "min_text_thickness": 0.08,
         "min_through_hole_diameter": 0.3,
         "min_track_width": 0.2,
@@ -567,7 +563,7 @@
       "gencad": "",
       "idf": "",
       "netlist": "",
-      "plot": "",
+      "plot": "../gerbers/",
       "pos_files": "",
       "specctra_dsn": "",
       "step": "",
