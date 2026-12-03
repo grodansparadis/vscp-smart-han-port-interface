@@ -77,6 +77,35 @@ usually shows up as bytes without telegrams, or as CRC errors. If toggling
 doesn't help, check the speed and format: DSMR 4 and 5 use 115200 8N1, DSMR 2.2
 and 3 use 9600 7E1.
 
+## Sharing the port with a second device
+
+A meter has one P1 port. With the **repeater**, the node passes every byte it
+receives from the meter on, unchanged and at the same speed, on an output
+GPIO. A second P1 device (for example a Tibber Pulse or another reader) can
+then read the meter through the node, without a P1 splitter.
+
+Turn it on in **Meter input** with **Repeat the meter data to a second
+device**, choose the output GPIO (21 is suggested) and save. In the
+configuration it is `"repeat-gpio"` and `"repeat-invert"` in
+[serial](#serial).
+
+- **Hardware is needed.** The second device expects the meter's signal: an
+  inverted 5 V open collector line. A transistor stage on the output does
+  that, the same way Q1 does on the input. With such a stage, leave **Invert
+  the repeater output** off. Board revision C has no output stage: see
+  [Hardware](hardware.md#repeater-output).
+- **Speed and format** are the same as the meter input.
+- The data is passed on before it is parsed, so the second device also gets
+  telegrams this node can't read (binary frames, CRC errors).
+- The output never holds up reading the meter. If it can't keep up, bytes are
+  dropped and counted. The input status line shows the bytes repeated and
+  dropped.
+- On the ESP32-C3, GPIO21 is also the UART0 console output. When the repeater
+  uses it, log output is only on USB (J4).
+- The P1 port supplies at most 250 mA. If the second device also takes its
+  power from the meter, the two together may exceed that: power it separately
+  if you can.
+
 ## Event GUID
 
 The **Event GUID** section shows the node GUID and the GUID each item's
@@ -130,6 +159,8 @@ for example `items[3]: "vscp-type" is missing`.
 | `stopbits` | 1 | 1 or 2 |
 | `rx-gpio` | 20 | GPIO the meter data is connected to |
 | `rx-invert` | false | Invert the data in the ESP32. Use `true` if the board has no inverting transistor (see [Hardware](hardware.md#data-signal)) |
+| `repeat-gpio` | -1 | [Repeater](#sharing-the-port-with-a-second-device) output GPIO, `-1` = off. Must differ from `rx-gpio` |
+| `repeat-invert` | false | Invert the repeater output in the ESP32. Use `true` if there is no inverting transistor on the output |
 
 Changes to `serial` take effect at once.
 

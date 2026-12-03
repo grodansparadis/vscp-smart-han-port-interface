@@ -34,6 +34,9 @@ rest of your system.
   [vscpl2drv-energy-p1](https://github.com/grodansparadis/vscpl2drv-energy-p1)
   driver
 - Alarms when a reading goes above or below a limit
+- Repeater: passes the meter data on to a second P1 device, so two readers
+  can share one port (needs an output stage on the board, see
+  [Sharing the port](p1-parser.md#sharing-the-port-with-a-second-device))
 - [Power sensing](power-sensing.md): phase current limits that send VSCP
   events and write Modbus TCP registers or coils
 - Events over MQTT, the VSCP link protocol (TCP, as server and as client),

@@ -40,6 +40,7 @@
 
 #include <cJSON.h>
 #include <driver/uart.h>
+#include <driver/gpio.h>
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
@@ -63,6 +64,7 @@
 
 #define HAN_UART        UART_NUM_1
 #define HAN_RX_BUF      4096
+#define HAN_TX_BUF      2048 // Repeater output buffer (one or two telegrams)
 #define HAN_TASK_STACK  6144
 #define HAN_HEAD        (VSCP_HEADER16_GUID_TYPE_STANDARD | 0x60) // Normal priority
 #define TIME_VALID_S    1700000000LL
@@ -118,6 +120,8 @@ typedef struct {
   int stopbits;
   int rx_gpio;
   bool rx_invert;
+  int repeat_gpio;    // Repeater output (echo of the meter data), -1 = off
+  bool repeat_invert; // Invert the repeater output in the UART
   uint32_t event_interval; // Seconds
   int nitems;
   han_item_t items[HAN_MAX_ITEMS];
@@ -145,6 +149,8 @@ static struct {
   uint32_t in_bytes;     // Bytes received since the input was (re)configured
   uint32_t in_telegrams; // Good telegrams since the input was (re)configured
   uint32_t in_hdlc;      // HDLC frame starts (7E Ax) since the input was (re)configured
+  uint32_t rep_bytes;    // Bytes repeated since the input was (re)configured
+  uint32_t rep_dropped;  // Bytes not repeated because the output buffer was full
   int64_t last_ms; // esp_timer ms of last good telegram, -1 = none
   char header[48];
   char last_error[96];
@@ -413,6 +419,7 @@ parse_config(const char *json, han_config_t *cfg, char *err, size_t n)
   cfg->parity         = 'N';
   cfg->stopbits       = 1;
   cfg->rx_gpio        = 20;
+  cfg->repeat_gpio    = -1;
   cfg->event_interval = 0;
 
   cJSON *root = cJSON_Parse(json);
@@ -462,6 +469,25 @@ parse_config(const char *json, han_config_t *cfg, char *err, size_t n)
         goto done;
       }
       cfg->rx_invert = cJSON_IsTrue(inv);
+    }
+    if (!get_int(ser, "repeat-gpio", &cfg->repeat_gpio, -1, -1, SOC_GPIO_PIN_COUNT - 1, err, n, "serial")) {
+      goto done;
+    }
+    if ((cfg->repeat_gpio >= 0) && !GPIO_IS_VALID_OUTPUT_GPIO(cfg->repeat_gpio)) {
+      snprintf(err, n, "serial: GPIO%d can't be used as \"repeat-gpio\"", cfg->repeat_gpio);
+      goto done;
+    }
+    if (cfg->repeat_gpio == cfg->rx_gpio) {
+      snprintf(err, n, "serial: \"repeat-gpio\" must differ from \"rx-gpio\"");
+      goto done;
+    }
+    const cJSON *rinv = cJSON_GetObjectItemCaseSensitive(ser, "repeat-invert");
+    if (NULL != rinv) {
+      if (!cJSON_IsBool(rinv)) {
+        snprintf(err, n, "serial: \"repeat-invert\" must be true or false");
+        goto done;
+      }
+      cfg->repeat_invert = cJSON_IsTrue(rinv);
     }
   }
 
@@ -893,19 +919,36 @@ uart_setup(void)
     .flow_ctrl  = UART_HW_FLOWCTRL_DISABLE,
     .source_clk = UART_SCLK_DEFAULT,
   };
-  int rx_gpio  = s_cfg.rx_gpio;
-  bool invert  = s_cfg.rx_invert;
+  int rx_gpio     = s_cfg.rx_gpio;
+  bool invert     = s_cfg.rx_invert;
+  int rep_gpio    = s_cfg.repeat_gpio;
+  bool rep_invert = s_cfg.repeat_invert;
   xSemaphoreGive(s_cfg_mutex);
 
-  esp_err_t rv = uart_driver_install(HAN_UART, HAN_RX_BUF, 0, 0, NULL, 0);
+  // Release the previous repeater pin when it is turned off or moved, so it
+  // no longer carries the UART's TX signal
+  static int s_active_rep_gpio = -1;
+  if ((s_active_rep_gpio >= 0) && (s_active_rep_gpio != rep_gpio)) {
+    gpio_reset_pin((gpio_num_t) s_active_rep_gpio);
+  }
+  s_active_rep_gpio = rep_gpio;
+
+  // The repeater uses the same UART's transmitter: same speed and format as
+  // the meter. A TX buffer keeps uart_write_bytes() from blocking the reader.
+  esp_err_t rv = uart_driver_install(HAN_UART, HAN_RX_BUF, (rep_gpio >= 0) ? HAN_TX_BUF : 0, 0, NULL, 0);
   if (ESP_OK == rv) {
     rv = uart_param_config(HAN_UART, &uc);
   }
   if (ESP_OK == rv) {
-    rv = uart_set_pin(HAN_UART, UART_PIN_NO_CHANGE, rx_gpio, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE);
+    rv = uart_set_pin(HAN_UART,
+                      (rep_gpio >= 0) ? rep_gpio : UART_PIN_NO_CHANGE,
+                      rx_gpio,
+                      UART_PIN_NO_CHANGE,
+                      UART_PIN_NO_CHANGE);
   }
   if (ESP_OK == rv) {
-    rv = uart_set_line_inverse(HAN_UART, invert ? UART_SIGNAL_RXD_INV : UART_SIGNAL_INV_DISABLE);
+    uint32_t inv = (invert ? UART_SIGNAL_RXD_INV : 0) | (((rep_gpio >= 0) && rep_invert) ? UART_SIGNAL_TXD_INV : 0);
+    rv           = uart_set_line_inverse(HAN_UART, inv ? inv : UART_SIGNAL_INV_DISABLE);
   }
 
   if (ESP_OK != rv) {
@@ -925,6 +968,9 @@ uart_setup(void)
            s_cfg.parity,
            s_cfg.stopbits,
            invert ? ", inverted" : "");
+  if (rep_gpio >= 0) {
+    ESP_LOGI(TAG, "Repeating meter data on GPIO%d%s", rep_gpio, rep_invert ? ", inverted" : "");
+  }
   p1_parser_init(&s_parser);
 
   // Count from scratch with the new settings (used to tell whether they work)
@@ -932,6 +978,8 @@ uart_setup(void)
     s_stat.in_bytes     = 0;
     s_stat.in_telegrams = 0;
     s_stat.in_hdlc      = 0;
+    s_stat.rep_bytes    = 0;
+    s_stat.rep_dropped  = 0;
     xSemaphoreGive(s_stat_mutex);
   }
   return true;
@@ -945,6 +993,7 @@ han_task(void *pvParameters)
   bool invalidated   = true;
   uint8_t prev       = 0;     // Last byte of the previous read, for 7E Ax across reads
   bool hdlc_reported = false; // Binary format warning logged since the input was set up
+  bool repeat        = false; // Repeater output active
 
   while (true) {
 
@@ -952,6 +1001,10 @@ han_task(void *pvParameters)
       s_reconfigure = false;
       uart_ok       = uart_setup();
       prev          = 0;
+      if (pdTRUE == xSemaphoreTake(s_cfg_mutex, portMAX_DELAY)) {
+        repeat = uart_ok && (s_cfg.repeat_gpio >= 0);
+        xSemaphoreGive(s_cfg_mutex);
+      }
       hdlc_reported = false;
     }
 
@@ -961,6 +1014,24 @@ han_task(void *pvParameters)
     }
 
     int n = uart_read_bytes(HAN_UART, buf, sizeof(buf), pdMS_TO_TICKS(200));
+
+    // Repeater: pass the meter data on unchanged, before parsing, so a second
+    // P1 device sees it with as little delay as possible. Never block: if the
+    // output can't keep up, drop and count.
+    if (repeat && (n > 0)) {
+      size_t room    = 0;
+      uint32_t sent  = 0;
+      if ((ESP_OK == uart_get_tx_buffer_free_size(HAN_UART, &room)) && (room >= (size_t) n)) {
+        int w = uart_write_bytes(HAN_UART, buf, (size_t) n);
+        sent  = (w > 0) ? (uint32_t) w : 0;
+      }
+      if (pdTRUE == xSemaphoreTake(s_stat_mutex, pdMS_TO_TICKS(50))) {
+        s_stat.rep_bytes += sent;
+        s_stat.rep_dropped += (uint32_t) n - sent;
+        xSemaphoreGive(s_stat_mutex);
+      }
+    }
+
     if (n > 0) {
       // Some meters (e.g. Aidon 6442SE/653X in Sweden) send binary DLMS/COSEM
       // in HDLC frames instead of ASCII telegrams. Each frame starts with the
@@ -1054,7 +1125,8 @@ apply_config(const han_config_t *cfg)
   xSemaphoreTake(s_cfg_mutex, portMAX_DELAY);
   bool serial_changed = (cfg->baudrate != s_cfg.baudrate) || (cfg->bits != s_cfg.bits) ||
                         (cfg->parity != s_cfg.parity) || (cfg->stopbits != s_cfg.stopbits) ||
-                        (cfg->rx_gpio != s_cfg.rx_gpio) || (cfg->rx_invert != s_cfg.rx_invert);
+                        (cfg->rx_gpio != s_cfg.rx_gpio) || (cfg->rx_invert != s_cfg.rx_invert) ||
+                        (cfg->repeat_gpio != s_cfg.repeat_gpio) || (cfg->repeat_invert != s_cfg.repeat_invert);
   memcpy(&s_cfg, cfg, sizeof(s_cfg));
   xSemaphoreGive(s_cfg_mutex);
 
@@ -1162,6 +1234,8 @@ han_status_json(void)
     cJSON_AddNumberToObject(root, "input-bytes", s_stat.in_bytes);
     cJSON_AddNumberToObject(root, "input-telegrams", s_stat.in_telegrams);
     cJSON_AddNumberToObject(root, "input-hdlc-frames", s_stat.in_hdlc);
+    cJSON_AddNumberToObject(root, "repeat-bytes", s_stat.rep_bytes);
+    cJSON_AddNumberToObject(root, "repeat-dropped", s_stat.rep_dropped);
     cJSON_AddNumberToObject(root, "age", (s_stat.last_ms < 0) ? -1 : (double) (now - s_stat.last_ms));
     cJSON_AddStringToObject(root, "header", s_stat.header);
     cJSON_AddStringToObject(root, "last-error", s_stat.last_error);
@@ -1178,6 +1252,8 @@ han_status_json(void)
     cJSON_AddStringToObject(root, "parity", parity);
     cJSON_AddNumberToObject(root, "stopbits", s_cfg.stopbits);
     cJSON_AddBoolToObject(root, "rx-invert", s_cfg.rx_invert);
+    cJSON_AddNumberToObject(root, "repeat-gpio", s_cfg.repeat_gpio);
+    cJSON_AddBoolToObject(root, "repeat-invert", s_cfg.repeat_invert);
 
     // Node GUID; P1 events use it with the last byte set to the item's guid-lsb
     char strguid[48];

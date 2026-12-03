@@ -72,6 +72,16 @@
   <p class="p1-help">P1 data is sent with <b>inverted</b> logic. Boards that invert it in hardware (the HAN board,
     with transistor Q1) need this <b>off</b>. Turn it <b>on</b> if the data line goes straight to the ESP32
     without an inverter (for example a development board wired to the meter). DSMR 4 and 5 use 115200 8N1; DSMR 2.2 and 3 use 9600 7E1.</p>
+  <label class="p1-check"><input type="checkbox" id="rep-enable" />Repeat the meter data to a second device</label>
+  <div class="p1-in" id="rep-opts" hidden>
+    <div><label>Repeater output GPIO<input id="rep-gpio" type="number" min="0" max="48" placeholder="21" /></label></div>
+  </div>
+  <label class="p1-check" id="rep-inv-row" hidden><input type="checkbox" id="rep-invert" />Invert the repeater output</label>
+  <p class="p1-help">The repeater sends every byte from the meter, unchanged and at the same speed, out on the output
+    GPIO, so a second P1 device (for example a Tibber Pulse or another reader) can share the meter's port. It needs
+    an output stage on the board: a transistor that turns the 3.3 V output into an inverted 5 V open collector
+    signal like the meter's, with <b>Invert the repeater output</b> off. Without a transistor, turn it on.
+    The board revision C has no output stage. See the manual (Hardware).</p>
   <div class="p1-btns">
     <button type="button" class="bgrn" id="in-save">Save input settings</button>
   </div>
@@ -208,12 +218,31 @@
     $('in-parity').value = String(ser.parity || 'N').toUpperCase();
     setSel($('in-stop'), ser.stopbits || 1);
     $('in-invert').checked = !!ser['rx-invert'];
+    var rg = ser['repeat-gpio'] != null ? Number(ser['repeat-gpio']) : -1;
+    $('rep-enable').checked = rg >= 0;
+    $('rep-gpio').value = rg >= 0 ? rg : '';
+    $('rep-invert').checked = !!ser['repeat-invert'];
+    repShow();
   }
+  function repShow() {
+    $('rep-opts').hidden = $('rep-inv-row').hidden = !$('rep-enable').checked;
+  }
+  $('rep-enable').onchange = function () {
+    if (this.checked && $('rep-gpio').value === '') $('rep-gpio').value = 21;
+    repShow();
+  };
   function readInput() {
     var gpio = Number($('in-gpio').value);
     if ($('in-gpio').value === '' || !Number.isInteger(gpio) || gpio < 0) throw new Error('RX GPIO must be a pin number');
+    var rep = -1;
+    if ($('rep-enable').checked) {
+      rep = Number($('rep-gpio').value);
+      if ($('rep-gpio').value === '' || !Number.isInteger(rep) || rep < 0) throw new Error('Repeater output GPIO must be a pin number');
+      if (rep === gpio) throw new Error('The repeater output must use another GPIO than RX');
+    }
     return { 'rx-gpio': gpio, baudrate: Number($('in-baud').value), bits: Number($('in-bits').value),
-             parity: $('in-parity').value, stopbits: Number($('in-stop').value), 'rx-invert': $('in-invert').checked };
+             parity: $('in-parity').value, stopbits: Number($('in-stop').value), 'rx-invert': $('in-invert').checked,
+             'repeat-gpio': rep, 'repeat-invert': $('rep-invert').checked };
   }
   function mergeSerial(cfg, ser) {
     cfg.serial = cfg.serial || {};
@@ -282,7 +311,9 @@
         $('p1-ev').textContent = s.events;
         $('p1-hdr').textContent = s.header || '—';
         $('p1-in').textContent = 'GPIO' + s['rx-gpio'] + ', ' + s.baudrate + ' ' + s.bits + s.parity + s.stopbits +
-          (s['rx-invert'] ? ', inverted' : ', not inverted');
+          (s['rx-invert'] ? ', inverted' : ', not inverted') +
+          (s['repeat-gpio'] >= 0 ? '; repeating on GPIO' + s['repeat-gpio'] + (s['repeat-invert'] ? ' (inverted)' : '') +
+            ', ' + s['repeat-bytes'] + ' bytes' + (s['repeat-dropped'] ? ', ' + s['repeat-dropped'] + ' dropped' : '') : '');
         var hint = '';
         if (s['input-telegrams'] === 0 && s['input-hdlc-frames'] >= 3)
           hint = 'The meter sends binary HDLC frames (DLMS/COSEM), not ASCII P1 telegrams. This node only reads ' +

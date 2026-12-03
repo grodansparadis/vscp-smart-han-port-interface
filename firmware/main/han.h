@@ -13,7 +13,9 @@
     "serial": {
       "baudrate": 115200, "bits": 8, "parity": "N", "stopbits": 1,
       "rx-gpio": 20,         // GPIO for meter data
-      "rx-invert": false     // true if the data line is not inverted in hardware
+      "rx-invert": false,    // true if the data line is not inverted in hardware
+      "repeat-gpio": -1,     // Repeater: echo the meter data on this GPIO, -1 = off
+      "repeat-invert": false // Invert the repeater output in the UART
     },
     "event-interval": 10     // Seconds between event batches, 0 = every telegram
 
@@ -100,7 +102,8 @@ han_get_default_config(void);
 
   {"running":true,"telegrams":12,"nocrc":0,"crc-errors":1,"overflows":0,
    "age":850,"events":312,"input-bytes":10480,"input-telegrams":12,
-   "input-hdlc-frames":0,
+   "input-hdlc-frames":0,"repeat-gpio":-1,"repeat-invert":false,
+   "repeat-bytes":0,"repeat-dropped":0,
    "header":"ELL5\\253833635_A","stored":false,"rx-gpio":20,"baudrate":115200,
    "bits":8,"parity":"N","stopbits":1,"rx-invert":false,
    "guid":"FF:FF:FF:FF:FF:FF:FF:FE:A1:B2:C3:D4:E5:F6:00:00",

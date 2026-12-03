@@ -103,6 +103,8 @@ current local year and month.
 | `input-hdlc-frames` | Binary HDLC frame starts (`7E Ax`) seen in the same period. Frames without telegrams mean the meter sends DLMS/COSEM instead of ASCII P1 |
 | `input-bytes`, `input-telegrams` | Bytes and good telegrams since the input was last set up (start or a change of the serial settings). Bytes without telegrams usually means wrong polarity or speed |
 | `rx-gpio`, `baudrate`, `bits`, `parity`, `stopbits`, `rx-invert` | Meter input settings in use |
+| `repeat-gpio`, `repeat-invert` | Repeater output in use, `repeat-gpio` -1 = off |
+| `repeat-bytes`, `repeat-dropped` | Bytes passed on to the repeater output, and bytes dropped because the output couldn't keep up, since the input was last set up |
 | `guid` | Node GUID. Item events use it with the last byte set to the item's `guid-lsb` |
 | `guid-problem` | Only present if the node GUID breaks the rules (last two bytes not `00:00`, or all zero) |
 | `events` | Events sent |
