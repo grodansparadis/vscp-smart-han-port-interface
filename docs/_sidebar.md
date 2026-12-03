@@ -1,11 +1,16 @@
-- [Introduction](README.md)
-- [Getting started](getting-started.md)
-- [Hardware](hardware.md)
-- Using the node
-  - [Web interface](web-interface.md)
-  - [Power meter page](power-meter.md)
-  - [HAN P1 parser](p1-parser.md)
-  - [VSCP link client](link-client.md)
-- Reference
-  - [VSCP events](vscp-events.md)
-  - [HTTP API](http-api.md)
+* [Introduction](./README.md)
+* [Getting Started](./getting-started.md)
+* [Hardware](./hardware.md)
+* [Functionality](./device-functionality.md)
+* Using the node
+  * [Web interface](./web-interface.md)
+  * [Power meter page](./power-meter.md)
+  * [HAN P1 parser](./p1-parser.md)
+  * [Power sensing](./power-sensing.md)
+  * [VSCP link client](./link-client.md)
+* Reference
+  * [Events](./vscp-events.md)
+  * [HTTP API](./http-api.md)
+  * [P1/HAN port by country](./han-p1-standards.md)
+  * [BLE advertising (design note)](./ble-advertising.md)
+* [Document History](./history.md)

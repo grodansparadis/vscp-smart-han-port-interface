@@ -10,7 +10,7 @@ transport: clients connected to the VSCP link server, the
 
 | Field | Value |
 | ----- | ----- |
-| GUID | The node's GUID with the last byte replaced by the item's `guid-lsb` |
+| GUID | The node's GUID (which ends in `00:00`) with the last byte replaced by the item's `guid-lsb`. See [Node GUID](device-functionality.md#node-guid) |
 | Priority | Normal (3) |
 | Date / time | UTC, when the node's clock is set |
 | Time stamp | Microseconds since start (32 bits) |
@@ -85,3 +85,5 @@ as:
 class 1040, type 14 (power), GUID …:04
 data: 04 00 00 00 '1780'      sensor 4, zone 0, subzone 0, unit 0 (W), "1780"
 ```
+
+[filename](./bottom-copyright.md ':include')

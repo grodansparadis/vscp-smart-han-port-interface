@@ -41,11 +41,53 @@ Telegrams with a wrong CRC are dropped and counted as **CRC errors**.
 | CRC errors | Telegrams dropped because the CRC did not match, and telegrams longer than 2048 bytes |
 | Events sent | Measurement and alarm events sent |
 | Meter | The meter identification (header line, or `0-0:96.1.0` if the meter sends it) |
+| Input | RX pin, speed, format and whether the input is inverted |
 | Last problem | The latest CRC error or UART problem |
 | Last telegram | The full text of the latest good telegram |
 
 If no telegram arrives for 60 seconds, the readings on the power page are
 marked as not available.
+
+## Meter input
+
+The **Meter input** section sets how the meter's data line is read: RX GPIO,
+speed, data bits, parity, stop bits and **Invert the meter input**. **Save
+input settings** stores only these values (the `serial` section of the
+configuration) and sets the UART up again at once. Unsaved changes in the
+JSON editor are not saved along with them.
+
+### Inverting the input
+
+The P1 data line uses **inverted** logic: idle is low and a start bit is
+high, the opposite of a normal UART. Something has to invert it once:
+
+| Board | Invert the meter input |
+| ----- | ---------------------- |
+| HAN board with transistor Q1 (default) | **Off**: Q1 inverts the signal |
+| Data line straight to the ESP32 (R10 fitted, Q1 not fitted, or another board without an inverter) | **On**: the ESP32's UART inverts the signal |
+
+The inversion is done in the ESP32's UART hardware, so it costs no CPU time.
+
+When the input is set up, the node starts counting received bytes and
+telegrams from zero. If data arrives (more than 2 KB) but no telegram is
+recognised, the page shows a hint to toggle the inversion. Wrong polarity
+usually shows up as bytes without telegrams, or as CRC errors. If toggling
+doesn't help, check the speed and format: DSMR 4 and 5 use 115200 8N1, DSMR 2.2
+and 3 use 9600 7E1.
+
+## Event GUID
+
+The **Event GUID** section shows the node GUID and the GUID each item's
+events are sent from: the node GUID with the **least significant byte**
+replaced by the item's `guid-lsb`. With node GUID
+`FF:FF:FF:FF:FF:FF:FF:FE:A1:B2:C3:D4:E5:F6:00:00`, an item with
+`"guid-lsb": 4` sends from `…:E5:F6:00:04`. Alarms use the `guid-lsb` of the
+item they watch.
+
+This is why the node GUID must end in `00:00`. Set it under
+**Configuration → Module** (see [Node GUID](device-functionality.md#node-guid)).
+The page warns if the stored GUID doesn't follow the rule. The table is
+updated as you edit the configuration.
 
 ## Configuration
 
@@ -107,7 +149,7 @@ One entry per reading to send as a VSCP event.
 | `vscp-class` | yes | `10`, `60`, `65`, `1040` or `1060`. See [VSCP events](vscp-events.md) |
 | `vscp-type` | yes | VSCP measurement type, e.g. 13 energy, 14 power, 5 current, 16 voltage, 64 reactive power, 65 reactive energy |
 | `sensorindex` | | 0-255 (0-7 for class 10) |
-| `guid-lsb` | | Least significant byte of the event GUID, 0-255 |
+| `guid-lsb` | | Least significant byte of the event GUID, 0-255. The event is sent from the node GUID with its last byte replaced by this value |
 | `zone`, `subzone` | | 0-255 |
 | `factor` | | The meter value is multiplied by this. Use 1000 to send kW as W |
 | `units` | | Map from the meter's unit to a VSCP unit code, e.g. `{"kW": 0}`. Case is ignored |
@@ -188,8 +230,11 @@ differ where the driver's are wrong:
 
 | Symptom | Check |
 | ------- | ----- |
-| Telegrams stay at 0 | Is the HAN port activated by the grid company? Is the cable plugged in? Is `rx-gpio` right? |
-| Many CRC errors, no telegrams | The signal is probably inverted. Toggle `rx-invert` and save |
+| Telegrams stay at 0, the page says no data | Is the HAN port activated by the grid company? Is the cable plugged in? Is the RX GPIO right? |
+| Telegrams stay at 0, the page says data is arriving | The signal is probably inverted. Toggle **Invert the meter input** and save. Then check speed and format |
+| Many CRC errors, no telegrams | The signal is probably inverted. Toggle **Invert the meter input** and save |
 | Occasional CRC errors | Cable length or noise. A few per day are harmless; bad telegrams are dropped |
 | Readings on the page but no events | Is a transport (MQTT, VSCP link, …) enabled? Is `event-interval` very large? |
 | "unit … not in units" in the log | Add the meter's unit to the item's `units` |
+
+[filename](./bottom-copyright.md ':include')

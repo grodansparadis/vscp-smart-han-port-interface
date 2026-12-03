@@ -27,10 +27,12 @@ The firmware reads the meter with UART1 on GPIO20 at 115200 baud, 8N1.
 | Setting | Default | Where |
 | ------- | ------- | ----- |
 | RX pin | GPIO20 | `serial.rx-gpio` in the [parser configuration](p1-parser.md) |
-| Invert RX in software | off | `serial.rx-invert` |
+| Invert RX (in the ESP32 UART) | off | **Invert the meter input** on the P1 page, `serial.rx-invert` |
 
 ?> R10 (0 Ω) can bypass the transistor. If the board is built that way, the
-signal reaches the ESP32 still inverted: set `"rx-invert": true`.
+signal reaches the ESP32 still inverted: turn on **Invert the meter input**
+(Configuration → HAN P1 Parser → Meter input), or set `"rx-invert": true`.
+See [Inverting the input](p1-parser.md#inverting-the-input).
 
 !> In the current schematic the `RXD` net label is only on the ESP32 pin and
 not yet on the collector of Q1. Check this connection on your board.
@@ -46,3 +48,8 @@ serial port is not affected.
 | LED A (WiFi) | GPIO0 |
 | LED B (status) | GPIO1 |
 | USB (serial/JTAG) | GPIO18, GPIO19 |
+
+?> The current firmware drives its LEDs on GPIO2 and GPIO4 (development
+board), not on GPIO0/GPIO1. See [Device functionality](device-functionality.md#leds-and-button).
+
+[filename](./bottom-copyright.md ':include')

@@ -63,3 +63,5 @@ If no telegrams arrive, see [Troubleshooting](p1-parser.md#troubleshooting).
 Measurement events are sent on every transport that is enabled. To get the
 readings in an MQTT broker, enable MQTT under **Configuration → MQTT** and set
 the broker address. See [VSCP events](vscp-events.md) for what is sent.
+
+[filename](./bottom-copyright.md ':include')

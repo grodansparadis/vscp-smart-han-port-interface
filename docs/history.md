@@ -1,0 +1,11 @@
+# Document history
+
+Changes to the firmware are listed in
+[CHANGELOG.md](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/firmware/CHANGELOG.md).
+
+| Date   | Author | Comment |
+|--------|--------|---------|
+| 261203 | akhe | Moved to the standard VSCP docsify layout. Added node GUID, meter input inversion, power sensing, device functionality and P1/HAN by country. BLE advertising note moved here from firmware/docs |
+| 261202 | akhe | First version: power page, HAN P1 parser, VSCP events, link client, HTTP API |
+
+[filename](./bottom-copyright.md ':include')

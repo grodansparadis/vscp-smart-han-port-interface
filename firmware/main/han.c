@@ -51,6 +51,7 @@
 #include <vscp.h>
 #include <vscp-class.h>
 #include <vscp-type.h>
+#include <vscp-firmware-helper.h>
 
 #include "main.h"
 #include "p1parser.h"
@@ -137,6 +138,8 @@ static struct {
   uint32_t crc_errors;
   uint32_t overflows;
   uint32_t events;
+  uint32_t in_bytes;     // Bytes received since the input was (re)configured
+  uint32_t in_telegrams; // Good telegrams since the input was (re)configured
   int64_t last_ms; // esp_timer ms of last good telegram, -1 = none
   char header[48];
   char last_error[96];
@@ -887,6 +890,13 @@ uart_setup(void)
            s_cfg.stopbits,
            invert ? ", inverted" : "");
   p1_parser_init(&s_parser);
+
+  // Count from scratch with the new settings (used to tell whether they work)
+  if (pdTRUE == xSemaphoreTake(s_stat_mutex, pdMS_TO_TICKS(50))) {
+    s_stat.in_bytes     = 0;
+    s_stat.in_telegrams = 0;
+    xSemaphoreGive(s_stat_mutex);
+  }
   return true;
 }
 
@@ -910,11 +920,16 @@ han_task(void *pvParameters)
     }
 
     int n = uart_read_bytes(HAN_UART, buf, sizeof(buf), pdMS_TO_TICKS(200));
+    if ((n > 0) && (pdTRUE == xSemaphoreTake(s_stat_mutex, pdMS_TO_TICKS(50)))) {
+      s_stat.in_bytes += (uint32_t) n;
+      xSemaphoreGive(s_stat_mutex);
+    }
     for (int i = 0; i < n; i++) {
       p1_result_t r = p1_parser_feed(&s_parser, buf[i]);
       if ((P1_TELEGRAM == r) || (P1_TELEGRAM_NOCRC == r)) {
         if (pdTRUE == xSemaphoreTake(s_stat_mutex, pdMS_TO_TICKS(50))) {
           s_stat.telegrams++;
+          s_stat.in_telegrams++;
           s_stat.nocrc += (P1_TELEGRAM_NOCRC == r);
           xSemaphoreGive(s_stat_mutex);
         }
@@ -1082,6 +1097,8 @@ han_status_json(void)
     cJSON_AddNumberToObject(root, "crc-errors", s_stat.crc_errors);
     cJSON_AddNumberToObject(root, "overflows", s_stat.overflows);
     cJSON_AddNumberToObject(root, "events", s_stat.events);
+    cJSON_AddNumberToObject(root, "input-bytes", s_stat.in_bytes);
+    cJSON_AddNumberToObject(root, "input-telegrams", s_stat.in_telegrams);
     cJSON_AddNumberToObject(root, "age", (s_stat.last_ms < 0) ? -1 : (double) (now - s_stat.last_ms));
     cJSON_AddStringToObject(root, "header", s_stat.header);
     cJSON_AddStringToObject(root, "last-error", s_stat.last_error);
@@ -1093,6 +1110,20 @@ han_status_json(void)
     cJSON_AddBoolToObject(root, "stored", s_stored);
     cJSON_AddNumberToObject(root, "rx-gpio", s_cfg.rx_gpio);
     cJSON_AddNumberToObject(root, "baudrate", s_cfg.baudrate);
+    cJSON_AddNumberToObject(root, "bits", s_cfg.bits);
+    char parity[2] = { s_cfg.parity, '\0' };
+    cJSON_AddStringToObject(root, "parity", parity);
+    cJSON_AddNumberToObject(root, "stopbits", s_cfg.stopbits);
+    cJSON_AddBoolToObject(root, "rx-invert", s_cfg.rx_invert);
+
+    // Node GUID; P1 events use it with the last byte set to the item's guid-lsb
+    char strguid[48];
+    vscp_fwhlp_writeGuidToString(strguid, g_persistent.guid);
+    cJSON_AddStringToObject(root, "guid", strguid);
+    const char *problem = node_guid_check(g_persistent.guid);
+    if (NULL != problem) {
+      cJSON_AddStringToObject(root, "guid-problem", problem);
+    }
     cJSON_AddNumberToObject(root, "items", s_cfg.nitems);
     cJSON_AddNumberToObject(root, "alarms", s_cfg.nalarms);
     xSemaphoreGive(s_cfg_mutex);

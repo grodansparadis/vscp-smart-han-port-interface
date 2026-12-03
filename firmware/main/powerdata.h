@@ -91,6 +91,16 @@ void
 power_data_set(power_channel_t ch, double value);
 
 /*!
+  Read one reading.
+  @param ch Channel
+  @param value Receives the value in display units (see power_channel_t)
+  @param age_ms Receives ms since the last committed telegram (may be NULL)
+  @return true if the channel has a valid value
+*/
+bool
+power_data_get(power_channel_t ch, double *value, int64_t *age_ms);
+
+/*!
   Mark that a complete telegram has been handled. Updates the telegram
   counter, the time stamp the web page uses to detect stale data and the
   hourly energy history (see power_hourly_to_json).

@@ -77,6 +77,7 @@
 #include "energyhist.h"
 #include "han.h"
 #include "linkclient.h"
+#include "powersense.h"
 #include "build/build_counter.h"
 
 #if !CONFIG_HTTPD_WS_SUPPORT
@@ -134,7 +135,8 @@ typedef struct {
   char line[WEB_LOG_LINE_MAX];
 } web_log_item_t;
 
-static web_log_item_t g_web_log_ring[WEB_LOG_RING_SIZE];
+// Allocated from heap at startup to keep static DRAM usage down.
+static web_log_item_t *g_web_log_ring = NULL;
 static uint32_t g_web_log_seq = 0;
 vprintf_like_t g_stdLogFunc   = NULL;
 static SemaphoreHandle_t g_web_log_mutex = NULL;
@@ -158,6 +160,10 @@ static esp_err_t p1_get_handler(httpd_req_t *req);
 static esp_err_t p1_json_get_handler(httpd_req_t *req, char *json);
 static esp_err_t do_p1_post_handler(httpd_req_t *req);
 static esp_err_t do_p1_reset_post_handler(httpd_req_t *req);
+
+// Body of the power sensing page (main/web/psense-body.html, embedded by CMake)
+extern const char psense_body_html_start[] asm("_binary_psense_body_html_start");
+static esp_err_t psense_get_handler(httpd_req_t *req);
 static void web_log_hook_init(void);
 
 // Max length a file path can have on storage
@@ -177,7 +183,7 @@ static void web_log_hook_init(void);
 static void
 web_log_capture_line(const char *line)
 {
-  if ((NULL == line) || ('\0' == *line) || (NULL == g_web_log_mutex)) {
+  if ((NULL == line) || ('\0' == *line) || (NULL == g_web_log_mutex) || (NULL == g_web_log_ring)) {
     return;
   }
 
@@ -287,6 +293,14 @@ web_log_vprintf(const char *fmt, va_list args)
 static void
 web_log_hook_init(void)
 {
+  if (NULL == g_web_log_ring) {
+    g_web_log_ring = (web_log_item_t *) calloc(WEB_LOG_RING_SIZE, sizeof(web_log_item_t));
+    if (NULL == g_web_log_ring) {
+      ESP_LOGW(TAG, "Failed to allocate web log ring (%u bytes)",
+               (unsigned) (WEB_LOG_RING_SIZE * sizeof(web_log_item_t)));
+    }
+  }
+
   if (NULL == g_web_log_mutex) {
     g_web_log_mutex = xSemaphoreCreateMutex();
   }
@@ -1712,7 +1726,7 @@ logstream_get_handler(httpd_req_t *req)
   httpd_resp_set_hdr(req, "Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
   httpd_resp_set_hdr(req, "Pragma", "no-cache");
 
-  if (NULL == g_web_log_mutex) {
+  if ((NULL == g_web_log_mutex) || (NULL == g_web_log_ring)) {
     httpd_resp_sendstr(req, "NEXT 0\n");
     return ESP_OK;
   }
@@ -2010,6 +2024,176 @@ static const httpd_uri_t p1resetpost = { .uri      = "/docfgp1reset",
                                          .handler  = do_p1_reset_post_handler,
                                          .user_ctx = NULL };
 
+///////////////////////////////////////////////////////////////////////////////
+// Power sensing
+//
+
+// Check basic authentication on a POST request (the GET pages are checked in
+// default_get_handler). Sends 401 and returns false if not authorized.
+static bool
+psense_authorized(httpd_req_t *req)
+{
+  bool ok    = false;
+  size_t len = httpd_req_get_hdr_value_len(req, "Authorization") + 1;
+  if (len > 1) {
+    char *hdr  = (char *) calloc(len, 1);
+    char *cred = http_auth_basic(DEFAULT_VSCP_LINK_USER, DEFAULT_VSCP_LINK_PASSWORD);
+    if ((NULL != hdr) && (NULL != cred) && (ESP_OK == httpd_req_get_hdr_value_str(req, "Authorization", hdr, len))) {
+      ok = (0 == strcmp(cred, hdr));
+    }
+    free(hdr);
+    free(cred);
+  }
+  if (!ok) {
+    httpd_resp_set_status(req, HTTPD_401);
+    httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"Alpha\"");
+    httpd_resp_send(req, NULL, 0);
+  }
+  return ok;
+}
+
+// Receive a JSON request body of at most max bytes. Caller frees. NULL on error
+// (error text in err).
+static char *
+psense_recv_body(httpd_req_t *req, size_t max, const char **err)
+{
+  if ((req->content_len <= 0) || (req->content_len > max)) {
+    *err = "Request is empty or too large";
+    return NULL;
+  }
+  char *body = (char *) calloc(req->content_len + 1, 1);
+  if (NULL == body) {
+    *err = "Out of memory";
+    return NULL;
+  }
+  size_t offset = 0;
+  while (offset < req->content_len) {
+    int n = httpd_req_recv(req, body + offset, MIN(req->content_len - offset, 1024));
+    if (HTTPD_SOCK_ERR_TIMEOUT == n) {
+      continue;
+    }
+    if (n <= 0) {
+      free(body);
+      *err = "Failed to receive the request";
+      return NULL;
+    }
+    offset += (size_t) n;
+  }
+  return body;
+}
+
+static esp_err_t
+psense_get_handler(httpd_req_t *req)
+{
+  char *buf = (char *) calloc(CHUNK_BUFSIZE, 1);
+  if (NULL == buf) {
+    return ESP_ERR_NO_MEM;
+  }
+
+  const esp_app_desc_t *appDescr = esp_app_get_description();
+
+  sprintf(buf, WEBPAGE_START_TEMPLATE, g_persistent.nodeName, "Power Sensing");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  httpd_resp_send_chunk(req, psense_body_html_start, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf, WEBPAGE_CONFIG_END_TEMPLATE, web_ui_version(appDescr), g_persistent.nodeName);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, NULL, 0);
+
+  free(buf);
+  return ESP_OK;
+}
+
+// Save a new power sensing configuration (JSON body)
+static esp_err_t
+do_psense_post_handler(httpd_req_t *req)
+{
+  if (!psense_authorized(req)) {
+    return ESP_OK;
+  }
+  const char *rerr = NULL;
+  char *json       = psense_recv_body(req, PSENSE_CONFIG_MAX, &rerr);
+  if (NULL == json) {
+    return p1_send_result(req, rerr);
+  }
+  char err[160];
+  esp_err_t rv = psense_set_config(json, err, sizeof(err));
+  free(json);
+  return p1_send_result(req, (ESP_OK == rv) ? NULL : err);
+}
+
+// Test a Modbus write:
+// {"host","port","unit","multiple":false,"type":"holding"|"coil","register","value"}
+static esp_err_t
+do_psense_test_post_handler(httpd_req_t *req)
+{
+  if (!psense_authorized(req)) {
+    return ESP_OK;
+  }
+  const char *rerr = NULL;
+  char *body       = psense_recv_body(req, 512, &rerr);
+  if (NULL == body) {
+    return p1_send_result(req, rerr);
+  }
+  cJSON *root = cJSON_Parse(body);
+  free(body);
+  if (NULL == root) {
+    return p1_send_result(req, "Not valid JSON");
+  }
+
+  const cJSON *host     = cJSON_GetObjectItemCaseSensitive(root, "host");
+  const cJSON *type     = cJSON_GetObjectItemCaseSensitive(root, "type");
+  const cJSON *multiple = cJSON_GetObjectItemCaseSensitive(root, "multiple");
+  const char *keys[4]   = { "port", "unit", "register", "value" };
+  int v[4];
+  const char *bad = NULL;
+  if (!cJSON_IsString(host) || !cJSON_IsString(type)) {
+    bad = "\"host\" and \"type\" must be strings";
+  }
+  else if ((0 != strcmp(type->valuestring, "holding")) && (0 != strcmp(type->valuestring, "coil"))) {
+    bad = "\"type\" must be \"holding\" or \"coil\"";
+  }
+  else if ((NULL != multiple) && !cJSON_IsBool(multiple)) {
+    bad = "\"multiple\" must be true or false";
+  }
+  for (int i = 0; (NULL == bad) && (i < 4); i++) {
+    const cJSON *j = cJSON_GetObjectItemCaseSensitive(root, keys[i]);
+    if (!cJSON_IsNumber(j)) {
+      bad = "port, unit, register and value must be numbers";
+    }
+    else {
+      v[i] = j->valueint;
+    }
+  }
+  struct in_addr addr;
+  if ((NULL == bad) && (1 != inet_pton(AF_INET, host->valuestring, &addr))) {
+    bad = "\"host\" must be an IPv4 address";
+  }
+
+  char err[64] = "";
+  if (NULL == bad) {
+    psense_reg_type_t t = (0 == strcmp(type->valuestring, "coil")) ? PSENSE_REG_COIL : PSENSE_REG_HOLDING;
+    if (ESP_OK != psense_modbus_write(host->valuestring, v[0], v[1], t, cJSON_IsTrue(multiple), v[2], v[3], err,
+                                      sizeof(err))) {
+      bad = err;
+    }
+  }
+  esp_err_t rv = p1_send_result(req, bad);
+  cJSON_Delete(root);
+  return rv;
+}
+
+static const httpd_uri_t psensepost = { .uri      = "/docfgpsense",
+                                        .method   = HTTP_POST,
+                                        .handler  = do_psense_post_handler,
+                                        .user_ctx = NULL };
+
+static const httpd_uri_t psensetestpost = { .uri      = "/docfgpsensetest",
+                                            .method   = HTTP_POST,
+                                            .handler  = do_psense_test_post_handler,
+                                            .user_ctx = NULL };
+
 // static const httpd_uri_t mainpg = { .uri     = "/index.html",
 //                                    .method  = HTTP_GET,
 //                                    .handler = mainpg_get_handler,
@@ -2058,6 +2242,10 @@ config_get_handler(httpd_req_t *req)
   sprintf(buf, "<p><form id=but1p class=\"button\" action='cfgp1' method='get'><button>HAN P1 Parser</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
+  sprintf(buf,
+          "<p><form id=but1s class=\"button\" action='cfgpsense' method='get'><button>Power Sensing</button></form></p>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
   sprintf(buf, "<p><form id=but2 class=\"button\" action='cfgwifi' method='get'><button>WiFi</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
@@ -2095,7 +2283,7 @@ config_get_handler(httpd_req_t *req)
   sprintf(
     buf,
     "<hr /><p><form id=but4 class=\"button\" action='cfgfactorydefaults' method='get'><button name='rst' class='button "
-    "bred'>Set factory Defaults</button></form></p>");
+    "bred'>Set factory defaults</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
   sprintf(buf,
           "<p><form id=but3 class=\"button\" action='cfgbackup' method='get'><button class='button "
@@ -2568,7 +2756,16 @@ do_config_restore_post_handler(httpd_req_t *req)
 
   const cJSON *guid = cJSON_GetObjectItemCaseSensitive(persistent, "guid");
   if ((NULL != guid) && cJSON_IsString(guid) && (NULL != guid->valuestring)) {
-    backup_parse_hex_field(guid->valuestring, g_persistent.guid, sizeof(g_persistent.guid));
+    uint8_t newguid[16];
+    memcpy(newguid, g_persistent.guid, sizeof(newguid));
+    backup_parse_hex_field(guid->valuestring, newguid, sizeof(newguid));
+    const char *problem = node_guid_check(newguid);
+    if (NULL == problem) {
+      memcpy(g_persistent.guid, newguid, sizeof(newguid));
+    }
+    else {
+      ESP_LOGW(TAG, "Backup GUID not restored (%s), keeping the current GUID", problem);
+    }
   }
 
   backup_json_get_u8(persistent, "encryptLvl", &g_persistent.encryptLvl);
@@ -2708,6 +2905,36 @@ config_module_get_handler(httpd_req_t *req)
           g_persistent.nodeName);
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
+  // Node GUID
+  {
+    char strguid[48], strdefault[48];
+    uint8_t defguid[16];
+    node_guid_default(defguid);
+    vscp_fwhlp_writeGuidToString(strguid, g_persistent.guid);
+    vscp_fwhlp_writeGuidToString(strdefault, defguid);
+    const char *problem = node_guid_check(g_persistent.guid);
+    sprintf(buf,
+            "GUID:<input type=\"text\" name=\"guid\" maxlength=\"47\" value=\"%s\" placeholder=\"%s\" "
+            "spellcheck=\"false\" style=\"font-family:monospace\" "
+            "pattern=\"\\s*([0-9A-Fa-f]{2}:){14}00:00\\s*|\\s*[0-9A-Fa-f]{28}0000\\s*|\\s*\" "
+            "title=\"16 hex bytes separated by colons, ending in 00:00\">"
+            "%s%s%s"
+            "<small class=\"prop\" style=\"margin:-8px 0 14px\">The node's global VSCP GUID, 16 bytes in hex. "
+            "<b>The two least significant bytes (the last two) must be 00:00</b>: the node uses them for "
+            "its own sources. P1 measurement and alarm events are sent with the last byte replaced by the "
+            "item's <code>guid-lsb</code> (see HAN P1 Parser), so a node with GUID <code>&hellip;:00:00</code> "
+            "sends item 4 as <code>&hellip;:00:04</code>. Power sensing events and the multicast heartbeat use "
+            "the GUID as it is. Leave the field empty to use the default built from the WiFi MAC address, "
+            "<code>%s</code>. MQTT topics with <code>{{guid}}</code> follow a change after a restart.</small>",
+            strguid,
+            strdefault,
+            (NULL != problem) ? "<small style=\"margin:-8px 0 10px;color:#f2a39b\"><b>The stored GUID is not valid: " : "",
+            (NULL != problem) ? problem : "",
+            (NULL != problem) ? ".</b></small>" : "",
+            strdefault);
+    httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  }
+
   // TODO
   // char *pmkstr = (char *)malloc(65);
   // for (int i = 0; i < sizeof(g_persistent.pmk); i++) {
@@ -2810,8 +3037,52 @@ do_config_module_get_handler(httpd_req_t *req)
       ESP_LOGD(TAG, "Found URL query => %s", buf);
       char *param = (char *) malloc(WEBPAGE_PARAM_SIZE);
       if (NULL == param) {
+        free(buf);
         return ESP_ERR_NO_MEM;
+      }
+
+      // GUID. Checked before anything is saved: if it is not valid nothing is changed.
+      uint8_t newguid[16];
+      bool have_guid       = false;
+      const char *guid_err = NULL;
+      if (ESP_OK == httpd_query_key_value(buf, "guid", param, WEBPAGE_PARAM_SIZE)) {
+        char *pdecoded = urlDecode(param);
+        if (NULL == pdecoded) {
+          free(param);
+          free(buf);
+          return ESP_ERR_NO_MEM;
+        }
+        const char *p = pdecoded;
+        while (isspace((unsigned char) *p)) {
+          p++;
+        }
+        if ('\0' == *p) {
+          node_guid_default(newguid); // Empty: default from the MAC address
+        }
+        else if (!node_guid_parse(newguid, pdecoded)) {
+          guid_err = "Write the GUID as 16 hex bytes separated by colons, for example "
+                     "FF:FF:FF:FF:FF:FF:FF:FE:A1:B2:C3:D4:E5:F6:00:00";
+        }
+        else {
+          guid_err = node_guid_check(newguid);
+        }
+        have_guid = (NULL == guid_err);
+        free(pdecoded);
+      }
+
+      if (NULL != guid_err) {
         free(param);
+        free(buf);
+        httpd_resp_sendstr_chunk(req,
+                                 "<html><head><meta charset='utf-8'><style>" WEBPAGE_STYLE_CSS
+                                 "</style></head><body><div class='app-shell'><h3 class='app-title'>"
+                                 "Module settings not saved</h3><fieldset><p>");
+        httpd_resp_sendstr_chunk(req, guid_err);
+        httpd_resp_sendstr_chunk(req,
+                                 ".</p><p>No settings were changed.</p><form action='cfgmodule' method='get'>"
+                                 "<button class='byell'>Back to module settings</button></form></fieldset>"
+                                 "</div></body></html>");
+        return httpd_resp_sendstr_chunk(req, NULL);
       }
 
       // name
@@ -2931,14 +3202,23 @@ do_config_module_get_handler(httpd_req_t *req)
         ESP_LOGE(TAG, "Error getting node subzone => rv=%d", rv);
       }
 
+      // GUID (validated above)
+      if (have_guid && (0 != memcmp(newguid, g_persistent.guid, 16))) {
+        memcpy(g_persistent.guid, newguid, 16);
+        rv = nvs_set_blob(g_nvsHandle, "guid", g_persistent.guid, 16);
+        if (rv != ESP_OK) {
+          ESP_LOGE(TAG, "Failed to update node GUID [%s]", esp_err_to_name(rv));
+        }
+        else {
+          char strguid[48];
+          vscp_fwhlp_writeGuidToString(strguid, g_persistent.guid);
+          ESP_LOGI(TAG, "Node GUID set to %s", strguid);
+        }
+      }
+
       rv = nvs_commit(g_nvsHandle);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to commit updates to nvs\n");
-      }
-
-      rv = smp1_reconfigure_wifi_sta();
-      if (rv != ESP_OK) {
-        ESP_LOGW(TAG, "WiFi runtime reconfiguration failed: %s", esp_err_to_name(rv));
       }
 
       free(param);
@@ -5810,6 +6090,19 @@ default_get_handler(httpd_req_t *req)
     return p1_json_get_handler(req, (char *) han_get_default_config());
   }
 
+  if (0 == strncmp(req->uri, "/psensestatus.json", 18)) {
+    return p1_json_get_handler(req, psense_status_json());
+  }
+
+  if (0 == strncmp(req->uri, "/psenseconfig.json", 18)) {
+    return p1_json_get_handler(req, psense_get_config());
+  }
+
+  if ((0 == strncmp(req->uri, "/cfgpsense", 10)) &&
+      (('\0' == req->uri[10]) || ('?' == req->uri[10]) || (0 == strcmp(req->uri + 10, ".html")))) {
+    return psense_get_handler(req);
+  }
+
   if ((0 == strncmp(req->uri, "/cfgp1", 6)) &&
       (('\0' == req->uri[6]) || ('?' == req->uri[6]) || (0 == strcmp(req->uri + 6, ".html")))) {
     return p1_get_handler(req);
@@ -6151,6 +6444,8 @@ start_webserver(void)
     httpd_register_uri_handler(srv, &cfgrestorepost);
     httpd_register_uri_handler(srv, &p1post);
     httpd_register_uri_handler(srv, &p1resetpost);
+    httpd_register_uri_handler(srv, &psensepost);
+    httpd_register_uri_handler(srv, &psensetestpost);
 
     // httpd_register_uri_handler(srv, &config);
     //  httpd_register_uri_handler(srv, &cfgModule);

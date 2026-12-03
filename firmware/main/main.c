@@ -54,6 +54,7 @@
 #include <esp_http_server.h>
 #include <esp_log.h>
 #include <esp_mac.h>
+#include <ctype.h>
 #include <esp_timer.h>
 #include <esp_tls_crypto.h>
 #include <esp_wifi.h>
@@ -94,6 +95,7 @@
 #include "websrv.h"
 #include "websocksrv.h"
 #include "han.h"
+#include "powersense.h"
 #include "linkclient.h"
 #include "mqtt.h"
 
@@ -298,6 +300,64 @@ dispatch_event_to_transports(const vscp_event_t *pev)
 }
 
 ///////////////////////////////////////////////////////////////////////////////
+// Node GUID helpers
+//
+
+void
+node_guid_default(uint8_t *guid)
+{
+  memset(guid, 0, 16);
+  memset(guid, 0xff, 7);
+  guid[7] = 0xfe;
+  esp_efuse_mac_get_default(guid + 8); // 6 bytes, guid[14..15] stay 0
+}
+
+const char *
+node_guid_check(const uint8_t *guid)
+{
+  uint8_t any = 0;
+  for (int i = 0; i < 16; i++) {
+    any |= guid[i];
+  }
+  if (0 == any) {
+    return "The GUID must not be all zero";
+  }
+  if ((0 != guid[14]) || (0 != guid[15])) {
+    return "The two least significant bytes (the last two) of the GUID must be 00:00";
+  }
+  return NULL;
+}
+
+bool
+node_guid_parse(uint8_t *guid, const char *str)
+{
+  if (NULL == str) {
+    return false;
+  }
+  while (isspace((unsigned char) *str)) {
+    str++;
+  }
+  size_t len = strlen(str);
+  while ((len > 0) && isspace((unsigned char) str[len - 1])) {
+    len--;
+  }
+
+  bool colons = (47 == len);
+  if (!colons && (32 != len)) {
+    return false;
+  }
+  for (int i = 0; i < 16; i++) {
+    const char *p = str + (colons ? 3 * i : 2 * i);
+    if (!isxdigit((unsigned char) p[0]) || !isxdigit((unsigned char) p[1]) || (colons && (i < 15) && (':' != p[2]))) {
+      return false;
+    }
+    char hex[3] = { p[0], p[1], '\0' };
+    guid[i]     = (uint8_t) strtoul(hex, NULL, 16);
+  }
+  return true;
+}
+
+///////////////////////////////////////////////////////////////////////////////
 // handle_incoming_event
 //
 // Events sent to the node by remote clients end up here.
@@ -462,7 +522,13 @@ init_watchdog_timer(void)
     .trigger_panic  = true   // Trigger panic on timeout
   };
 
+  // TWDT is already initialized at startup when CONFIG_ESP_TASK_WDT_INIT=y,
+  // in that case apply our settings with a reconfigure instead.
+#if CONFIG_ESP_TASK_WDT_INIT
+  esp_err_t err = esp_task_wdt_reconfigure(&wdt_config);
+#else
   esp_err_t err = esp_task_wdt_init(&wdt_config);
+#endif
   if (err == ESP_OK) {
     printf("Task Watchdog Timer initialized successfully.\n");
   }
@@ -562,16 +628,8 @@ initPersistentStorage(void)
           g_persistent.guid[4] | g_persistent.guid[5] | g_persistent.guid[6] | g_persistent.guid[7] |
           g_persistent.guid[8] | g_persistent.guid[9] | g_persistent.guid[10] | g_persistent.guid[11] |
           g_persistent.guid[12] | g_persistent.guid[13] | g_persistent.guid[14] | g_persistent.guid[15])) {
-      g_persistent.guid[0] = 0xff;
-      g_persistent.guid[1] = 0xff;
-      g_persistent.guid[2] = 0xff;
-      g_persistent.guid[3] = 0xff;
-      g_persistent.guid[4] = 0xff;
-      g_persistent.guid[5] = 0xff;
-      g_persistent.guid[6] = 0xff;
-      g_persistent.guid[7] = 0xfe;
-      rv                   = esp_efuse_mac_get_default(g_persistent.guid + 8);
-      rv                   = nvs_set_blob(g_nvsHandle, "guid", g_persistent.guid, 16);
+      node_guid_default(g_persistent.guid);
+      rv = nvs_set_blob(g_nvsHandle, "guid", g_persistent.guid, 16);
       ESP_LOGI(TAG,
                "Constructed GUID: %02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X:%02X",
                g_persistent.guid[0],
@@ -590,6 +648,13 @@ initPersistentStorage(void)
                g_persistent.guid[13],
                g_persistent.guid[14],
                g_persistent.guid[15]);
+    }
+
+    // A stored GUID is kept as it is, but the user is told if it can't work
+    // as intended (P1 events replace the last byte with their guid-lsb)
+    const char *guid_problem = node_guid_check(g_persistent.guid);
+    if (NULL != guid_problem) {
+      ESP_LOGW(TAG, "Node GUID: %s. Set a valid GUID under Configuration -> Module.", guid_problem);
     }
   }
 
@@ -2152,6 +2217,11 @@ app_main(void)
   // HAN/P1 meter reader (power page data, measurement and alarm events)
   if (ESP_OK != han_start()) {
     ESP_LOGE(TAG, "Failed to start the HAN/P1 reader");
+  }
+
+  // Power sensing: phase current limits -> VSCP events / Modbus TCP writes
+  if (ESP_OK != psense_start()) {
+    ESP_LOGE(TAG, "Failed to start power sensing");
   }
 
   // VSCP link protocol client (idle until enabled in the configuration)

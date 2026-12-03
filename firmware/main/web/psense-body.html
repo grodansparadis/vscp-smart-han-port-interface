@@ -1,0 +1,346 @@
+<!--
+  Body of the /cfgpsense page (power sensing). Served by websrv.c between
+  WEBPAGE_START_TEMPLATE and WEBPAGE_CONFIG_END_TEMPLATE.
+  GET  /psensestatus.json  rule states
+  GET  /psenseconfig.json  active configuration
+  POST /docfgpsense        save configuration (JSON body)
+  POST /docfgpsensetest    test a Modbus write (JSON body: {"host","port","unit",
+                           "multiple","type":"holding"|"coil","register","value"})
+-->
+<style>
+.ps-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0}
+.ps-stat{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(144,210,220,.12)}
+.ps-stat span{display:block;font-size:.78rem;color:#9eb4b8}
+.ps-stat b{display:block;margin-top:2px;font-size:1.1rem;font-variant-numeric:tabular-nums}
+.ps-stat small{margin-top:4px;font-size:.78rem;color:#9eb4b8}
+.ps-stat[data-state=over]{border-color:#d96a60}
+.ps-stat[data-state=over] b{color:#f2a39b}
+.ps-stat[data-off]{opacity:.55}
+.ps-rule legend input{width:auto;margin:0 8px 0 0}
+.ps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 10px}
+.ps-grid label,.ps-edge label{display:block;font-size:.82rem;color:#9eb4b8}
+.ps-grid input,.ps-grid select,.ps-edge input,.ps-edge select{margin:4px 0 10px;padding:9px}
+.ps-edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.ps-edge{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(144,210,220,.10)}
+.ps-edge h5{margin:0 0 6px;color:#f7c66b;font-size:.95rem}
+.ps-edge .ps-check{display:flex;align-items:center;margin:4px 0 2px;color:#edf6f7;font-size:.88rem}
+.ps-edge .ps-check input{margin:0 8px 0 0}
+.ps-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.ps-small{min-height:36px;padding:6px 10px;font-size:.85rem}
+.ps-msg{min-height:1.3em;margin:8px 0 0;font-size:.9rem}
+.ps-msg[data-kind=ok]{color:#8fe0aa}
+.ps-msg[data-kind=err]{color:#f2a39b}
+.ps-help{font-size:.85rem;color:#9eb4b8}
+.ps-help code{color:#edf6f7}
+.ps-help summary{cursor:pointer;color:#f7c66b;font-weight:700}
+</style>
+
+<fieldset>
+  <legend>Status</legend>
+  <div class="ps-stats" id="ps-stats"><div class="ps-stat"><span>Rules</span><b>—</b></div></div>
+  <p class="ps-msg" id="ps-age"></p>
+</fieldset>
+
+<fieldset>
+  <legend>Modbus TCP server</legend>
+  <p class="ps-help">Used by every rule that writes a register.</p>
+  <div class="ps-grid">
+    <div><label>IP address<input id="mb-host" maxlength="15" placeholder="192.168.1.20" inputmode="decimal" /></label></div>
+    <div><label>Port<input id="mb-port" type="number" min="1" max="65535" /></label></div>
+    <div><label>Unit id<input id="mb-unit" type="number" min="0" max="255" /></label></div>
+    <div><label>Write function<select id="mb-multiple">
+      <option value="0">Single (5 / 6)</option><option value="1">Multiple (15 / 16)</option></select></label></div>
+  </div>
+</fieldset>
+
+<div id="ps-rules"></div>
+
+<fieldset>
+  <legend>Save</legend>
+  <div class="ps-btns">
+    <button type="button" id="ps-add">Add rule</button>
+    <button type="button" id="ps-reload">Reload saved</button>
+    <button type="button" class="bgrn" id="ps-save">Save</button>
+  </div>
+  <p class="ps-msg" id="ps-msg" role="status"></p>
+  <details class="ps-help">
+    <summary>How the rules work</summary>
+    <p>Each rule watches the current on one phase (or the highest of the three) as reported by the meter.
+      When the current has been <b>over</b> the over limit for the over time, the rule goes to the
+      <b>over</b> state and its over actions are taken. When it then has been <b>at or under</b> the under
+      limit for the under time, it goes back to <b>normal</b> and its under actions are taken.
+      Set the under limit lower than the over limit for hysteresis.</p>
+    <p>Readings arrive with each telegram (every 10 s on most Swedish meters, every second on DSMR 5),
+      so times are only as exact as that. No timing is done while there is no valid reading.</p>
+    <p><b>Event</b>: any VSCP class and type with up to 8 data bytes, sent from the node's GUID to all
+      enabled transports. The defaults are CLASS1.ALARM <code>1</code>, Alarm <code>2</code> (over) and
+      Alarm reset <code>13</code> (under), data = alarm byte, zone, subzone.
+      Data is written as bytes separated by commas, decimal or <code>0x</code> hex.
+      With <i>Repeat the event while over</i> the over event is sent again every given number of seconds
+      (1 = every second) for as long as the rule is over. It stops when the rule goes back to normal.</p>
+    <p><b>Modbus</b>: writes one holding register (value -32768..65535) or coil (value 0 or 1) on the
+      Modbus TCP server set above. With <i>Single</i> the write uses function 6 (register) or 5 (coil),
+      with <i>Multiple</i> function 16 or 15. The register is the 0-based protocol address:
+      holding register 40001 and coil 00001 are both <code>0</code>.</p>
+  </details>
+</fieldset>
+
+<template id="ps-tpl">
+  <fieldset class="ps-rule">
+    <legend><input type="checkbox" data-k="enable" aria-label="Rule enabled" /><span data-k="title">Rule</span></legend>
+    <div class="ps-grid">
+      <div><label>Name<input data-k="name" maxlength="31" /></label></div>
+      <div><label>Phase<select data-k="phase">
+        <option value="L1">L1</option><option value="L2">L2</option><option value="L3">L3</option>
+        <option value="max">Highest of L1-L3</option></select></label></div>
+    </div>
+    <div class="ps-edges">
+      <div class="ps-edge" data-edge="over">
+        <h5>Over</h5>
+        <div class="ps-grid">
+          <div><label>Current over (A)<input data-k="limit" type="number" min="0" step="0.1" /></label></div>
+          <div><label>for at least (s)<input data-k="time" type="number" min="0" max="86400" /></label></div>
+        </div>
+        <label class="ps-check"><input type="checkbox" data-k="ev-enable" />Send VSCP event</label>
+        <div class="ps-grid">
+          <div><label>Class<input data-k="ev-class" type="number" min="0" max="65535" /></label></div>
+          <div><label>Type<input data-k="ev-type" type="number" min="0" max="65535" /></label></div>
+          <div><label>Data<input data-k="ev-data" placeholder="1,0,0" /></label></div>
+        </div>
+        <label class="ps-check"><input type="checkbox" data-k="ev-repeat" />Repeat the event while over</label>
+        <div class="ps-grid">
+          <div><label>every (s)<input data-k="ev-repeat-s" type="number" min="1" max="3600" /></label></div>
+        </div>
+        <label class="ps-check"><input type="checkbox" data-k="wr-enable" />Write Modbus register</label>
+        <div class="ps-grid">
+          <div><label>Register type<select data-k="wr-type"><option value="holding">Holding register</option>
+            <option value="coil">Coil</option></select></label></div>
+          <div><label>Register<input data-k="wr-register" type="number" min="0" max="65535" /></label></div>
+          <div><label>Value<input data-k="wr-value" type="number" min="-32768" max="65535" /></label></div>
+          <div><label>&nbsp;<button type="button" class="ps-small" data-k="wr-test">Test write</button></label></div>
+        </div>
+      </div>
+      <div class="ps-edge" data-edge="under">
+        <h5>Under</h5>
+        <div class="ps-grid">
+          <div><label>Current at or under (A)<input data-k="limit" type="number" min="0" step="0.1" /></label></div>
+          <div><label>for at least (s)<input data-k="time" type="number" min="0" max="86400" /></label></div>
+        </div>
+        <label class="ps-check"><input type="checkbox" data-k="ev-enable" />Send VSCP event</label>
+        <div class="ps-grid">
+          <div><label>Class<input data-k="ev-class" type="number" min="0" max="65535" /></label></div>
+          <div><label>Type<input data-k="ev-type" type="number" min="0" max="65535" /></label></div>
+          <div><label>Data<input data-k="ev-data" placeholder="1,0,0" /></label></div>
+        </div>
+        <label class="ps-check"><input type="checkbox" data-k="wr-enable" />Write Modbus register</label>
+        <div class="ps-grid">
+          <div><label>Register type<select data-k="wr-type"><option value="holding">Holding register</option>
+            <option value="coil">Coil</option></select></label></div>
+          <div><label>Register<input data-k="wr-register" type="number" min="0" max="65535" /></label></div>
+          <div><label>Value<input data-k="wr-value" type="number" min="-32768" max="65535" /></label></div>
+          <div><label>&nbsp;<button type="button" class="ps-small" data-k="wr-test">Test write</button></label></div>
+        </div>
+      </div>
+    </div>
+    <p class="ps-msg" data-k="msg" role="status"></p>
+    <button type="button" class="ps-small bred" data-k="remove">Remove rule</button>
+  </fieldset>
+</template>
+
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function q(root, k) { return root.querySelector('[data-k="' + k + '"]'); }
+  var box = $('ps-rules'), tpl = $('ps-tpl'), msg = $('ps-msg'), MAX_RULES = 8;
+  function say(el, kind, text) { el.dataset.kind = kind; el.textContent = text; }
+
+  function dataText(a) { return (a || []).join(','); }
+  function parseData(s) {
+    s = s.trim();
+    if (!s) return [];
+    var out = s.split(/[\s,]+/).map(function (t) { return t.toLowerCase().indexOf('0x') === 0 ? parseInt(t, 16) : Number(t); });
+    if (out.length > 8 || out.some(function (b) { return !Number.isInteger(b) || b < 0 || b > 255; }))
+      throw new Error('event data must be at most 8 bytes 0..255');
+    return out;
+  }
+  function num(el, what) {
+    var v = Number(el.value);
+    if (el.value === '' || !isFinite(v)) throw new Error(what + ' is not a number');
+    return v;
+  }
+
+  function renumber() {
+    Array.prototype.forEach.call(box.children, function (f, i) {
+      q(f, 'title').textContent = 'Rule ' + (i + 1) + (q(f, 'name').value ? ' · ' + q(f, 'name').value : '');
+    });
+    $('ps-add').disabled = box.children.length >= MAX_RULES;
+  }
+
+  function fillEdge(el, e, defType) {
+    e = e || {};
+    var ev = e.event || {}, wr = e.write || {};
+    q(el, 'limit').value = e.limit != null ? e.limit : 25;
+    q(el, 'time').value = e.time != null ? e.time : 10;
+    q(el, 'ev-enable').checked = !!ev.enable;
+    q(el, 'ev-class').value = ev['class'] != null ? ev['class'] : 1;
+    q(el, 'ev-type').value = ev.type != null ? ev.type : defType;
+    q(el, 'ev-data').value = dataText(ev.data);
+    var rp = q(el, 'ev-repeat');
+    if (rp) {
+      rp.checked = ev.repeat > 0;
+      q(el, 'ev-repeat-s').value = ev.repeat > 0 ? ev.repeat : 1;
+    }
+    q(el, 'wr-enable').checked = !!wr.enable;
+    q(el, 'wr-type').value = wr.type === 'coil' ? 'coil' : 'holding';
+    q(el, 'wr-register').value = wr.register || 0;
+    q(el, 'wr-value').value = wr.value || 0;
+  }
+
+  function addRule(r) {
+    var f = tpl.content.firstElementChild.cloneNode(true);
+    q(f, 'enable').checked = r.enable !== false;
+    q(f, 'name').value = r.name || '';
+    q(f, 'phase').value = r.phase || 'L1';
+    fillEdge(f.querySelector('[data-edge=over]'), r.over, 2);
+    fillEdge(f.querySelector('[data-edge=under]'), r.under, 13);
+    q(f, 'name').oninput = renumber;
+    q(f, 'remove').onclick = function () { f.remove(); renumber(); };
+    Array.prototype.forEach.call(f.querySelectorAll('[data-k=wr-test]'), function (b) {
+      b.onclick = function () { testWrite(f, b.closest('.ps-edge')); };
+    });
+    box.appendChild(f);
+    renumber();
+  }
+
+  function readRepeat(el, where) {
+    var rp = q(el, 'ev-repeat');
+    if (!rp || !rp.checked) return 0;
+    var n = num(q(el, 'ev-repeat-s'), where + ' repeat interval');
+    if (!Number.isInteger(n) || n < 1 || n > 3600) throw new Error(where + ' repeat interval must be 1..3600 s');
+    return n;
+  }
+  function readEdge(el, where) {
+    return {
+      limit: num(q(el, 'limit'), where + ' limit'),
+      time: num(q(el, 'time'), where + ' time'),
+      event: { enable: q(el, 'ev-enable').checked, 'class': num(q(el, 'ev-class'), where + ' class'),
+               type: num(q(el, 'ev-type'), where + ' type'), data: parseData(q(el, 'ev-data').value),
+               repeat: readRepeat(el, where) },
+      write: readWrite(el, where)
+    };
+  }
+  function readWrite(el, where) {
+    var w = { enable: q(el, 'wr-enable').checked, type: q(el, 'wr-type').value,
+              register: num(q(el, 'wr-register'), where + ' register'), value: num(q(el, 'wr-value'), where + ' value') };
+    if (w.type === 'coil' && w.value !== 0 && w.value !== 1) throw new Error(where + ' coil value must be 0 or 1');
+    return w;
+  }
+  var IP_RE = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+  function readModbus() {
+    var host = $('mb-host').value.trim();
+    if (host && !IP_RE.test(host)) throw new Error('Modbus server: not a valid IP address');
+    return { host: host, port: num($('mb-port'), 'Modbus port'), unit: num($('mb-unit'), 'Modbus unit id'),
+             multiple: $('mb-multiple').value === '1' };
+  }
+  function collect() {
+    var modbus = readModbus();
+    return { modbus: modbus, rules: Array.prototype.map.call(box.children, function (f, i) {
+      var w = 'Rule ' + (i + 1) + ': ';
+      try {
+        return { enable: q(f, 'enable').checked, name: q(f, 'name').value.trim(), phase: q(f, 'phase').value,
+                 over: readEdge(f.querySelector('[data-edge=over]'), 'over'),
+                 under: readEdge(f.querySelector('[data-edge=under]'), 'under') };
+      } catch (e) { throw new Error(w + e.message); }
+    }) };
+  }
+
+  function postJson(url, obj) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); });
+  }
+
+  function testWrite(f, edge) {
+    var out = q(f, 'msg'), body;
+    try {
+      body = readModbus();
+      var w = readWrite(edge, edge.dataset.edge);
+      body.type = w.type;
+      body.register = w.register;
+      body.value = w.value;
+    } catch (e) { say(out, 'err', e.message); return; }
+    if (!body.host) { say(out, 'err', 'Set the Modbus server IP address first.'); return; }
+    say(out, '', 'Writing ' + body.value + ' to ' + (body.type === 'coil' ? 'coil ' : 'holding register ') +
+        body.register + ' on ' + body.host + '…');
+    postJson('/docfgpsensetest', body)
+      .then(function (js) { say(out, js.ok ? 'ok' : 'err', js.ok ? 'Write succeeded.' : (js.error || 'Failed')); })
+      .catch(function (e) { say(out, 'err', 'Failed: ' + e.message); });
+  }
+
+  function load(note) {
+    return fetch('/psenseconfig.json', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (c) {
+        var mb = c.modbus || {};
+        $('mb-host').value = mb.host || '';
+        $('mb-port').value = mb.port || 502;
+        $('mb-unit').value = mb.unit != null ? mb.unit : 1;
+        $('mb-multiple').value = mb.multiple ? '1' : '0';
+        box.textContent = ''; (c.rules || []).forEach(addRule); if (note) say(msg, 'ok', note);
+      })
+      .catch(function (e) { say(msg, 'err', 'Could not load: ' + e.message); });
+  }
+
+  $('ps-add').onclick = function () {
+    var n = box.children.length + 1;
+    addRule({ enable: true, name: '', phase: 'L1',
+              over: { limit: 25, time: 10, event: { enable: true, 'class': 1, type: 2, data: [n, 0, 0] } },
+              under: { limit: 25, time: 30, event: { enable: true, 'class': 1, type: 13, data: [n, 0, 0] } } });
+  };
+  $('ps-reload').onclick = function () { load('Loaded the saved configuration.'); };
+  $('ps-save').onclick = function () {
+    var cfg;
+    try { cfg = collect(); } catch (e) { say(msg, 'err', e.message); return; }
+    say(msg, '', 'Saving…');
+    postJson('/docfgpsense', cfg)
+      .then(function (js) { if (js.ok) { say(msg, 'ok', 'Saved and applied.'); status(); } else say(msg, 'err', js.error || 'Failed'); })
+      .catch(function (e) { say(msg, 'err', 'Could not save: ' + e.message); });
+  };
+
+  function stat(r, i) {
+    var d = document.createElement('div'), s = document.createElement('span'), b = document.createElement('b'),
+        sm = document.createElement('small');
+    d.className = 'ps-stat';
+    d.dataset.state = r.state;
+    if (!r.enable) d.setAttribute('data-off', '');
+    s.textContent = (r.name || 'Rule ' + (i + 1)) + ' · ' + r.phase;
+    b.textContent = (r.value == null ? '—' : r.value.toFixed(2) + ' A') + ' · ' + (r.enable ? r.state : 'disabled');
+    var lines = [];
+    if (r.pending) lines.push(r.pending + ' in ' + Math.max(0, r['need-s'] - r['pending-s']) + ' s');
+    if (r.repeats) lines.push('over event repeated ' + r.repeats + '×');
+    lines.push('over ' + r['over-count'] + '× · under ' + r['under-count'] + '×' +
+               (r['last-ago'] >= 0 ? ' · last ' + r['last-ago'] + ' s ago' : ''));
+    if (r.modbus) lines.push('Modbus ' + r.modbus);
+    sm.textContent = lines.join(' — ');
+    d.appendChild(s); d.appendChild(b); d.appendChild(sm);
+    return d;
+  }
+  function status() {
+    fetch('/psensestatus.json', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (s) {
+        var st = $('ps-stats');
+        st.textContent = '';
+        if (!s.rules.length) st.textContent = 'No rules.';
+        s.rules.forEach(function (r, i) { st.appendChild(stat(r, i)); });
+        say($('ps-age'), s.age < 0 || s.age > 30000 ? 'err' : '',
+            s.age < 0 ? 'No readings from the meter.' : 'Last reading ' + Math.round(s.age / 1000) + ' s ago.');
+      })
+      .catch(function () {})
+      .then(function () { setTimeout(status, 2000); });
+  }
+
+  load();
+  status();
+})();
+</script>

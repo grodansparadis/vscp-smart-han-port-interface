@@ -1,3 +1,13 @@
+## Manual for the VSCP Smart HAN port interface
+
+**Document version:** ${/var/document-version} - ${/var/creation-time}
+[HISTORY](./history.md)
+
+  * [Repository for the module](https://github.com/grodansparadis/vscp-smart-han-port-interface)
+  * This manual is available [here](https://grodansparadis.github.io/vscp-smart-han-port-interface/)
+  * Latest schematic for the module is in the [kicad folder](https://github.com/grodansparadis/vscp-smart-han-port-interface/tree/main/kicad)
+  * Latest firmware for the module is in the [firmware folder](https://github.com/grodansparadis/vscp-smart-han-port-interface/tree/main/firmware)
+
 # Introduction
 
 The VSCP Smart HAN port interface is a small ESP32-C3 based node that connects
@@ -24,10 +34,15 @@ rest of your system.
   [vscpl2drv-energy-p1](https://github.com/grodansparadis/vscpl2drv-energy-p1)
   driver
 - Alarms when a reading goes above or below a limit
+- [Power sensing](power-sensing.md): phase current limits that send VSCP
+  events and write Modbus TCP registers or coils
 - Events over MQTT, the VSCP link protocol (TCP, as server and as client),
   UDP, multicast and websockets
 - Configuration through the [web interface](web-interface.md)
 - Firmware upgrade over the air
+
+See [Device functionality](device-functionality.md) for a complete
+description of what the node does.
 
 ## How it fits together
 
@@ -41,8 +56,11 @@ rest of your system.
 
 ## Supported meters
 
-Any meter that sends DSMR 4 or 5 style telegrams on its HAN/P1 port should
-work. Telegrams without a CRC (DSMR 2.2 and 3) are also accepted.
+Any meter that sends unencrypted DSMR 4 or 5 style telegrams on its HAN/P1
+port should work. Telegrams without a CRC (DSMR 2.2 and 3) are also accepted.
+Encrypted ports (Luxembourg, Denmark, Austria) and M-Bus/DLMS ports (Norway,
+Austria, Swedish HAN-NVE) are not supported. See
+[P1/HAN port by country](han-p1-standards.md).
 
 The firmware has been checked against telegrams from:
 
@@ -55,4 +73,19 @@ are handled: the power page shows the sum of the tariffs.
 
 ## License
 
-MIT. Copyright © 2022-2026 Åke Hedman, the VSCP project.
+The firmware and hardware are MIT licensed. Copyright © 2022-2026 Åke Hedman,
+the VSCP project.
+
+## VSCP
+
+![VSCP logo](./images/logo_100.png)
+
+VSCP is a free and open automation protocol for IoT and m2m devices. Visit [the VSCP site](https://www.vscp.org) for more information.
+
+**VSCP is free.** Placed in the **public domain**. Free to use. Free to change. Free to do whatever you want to do with it. VSCP is not owned by anyone. VSCP will stay free and gratis forever.
+
+The specification for the VSCP protocol is [here](https://docs.vscp.org).
+
+VSCP documentation for various parts can be found [here](https://docs.vscp.org/).
+
+[filename](./bottom-copyright.md ':include')

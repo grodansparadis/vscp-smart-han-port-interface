@@ -73,3 +73,5 @@ grow when a reading goes above the displayed range.
 All OBIS codes start with `1-0:`. The page shows these readings whatever the
 [parser configuration](p1-parser.md) says; the configuration only controls
 VSCP events.
+
+[filename](./bottom-copyright.md ':include')

@@ -22,7 +22,10 @@
 #include "nvs_flash.h"
 #include "esp_bt.h"
 #include "esp_task_wdt.h"
+#include "soc/soc_caps.h"
+#if SOC_TEMP_SENSOR_SUPPORTED
 #include "driver/temperature_sensor.h"
+#endif
 
 #include "esp_gap_ble_api.h"
 #include "esp_gatts_api.h"
@@ -389,7 +392,7 @@ void prepare_write_event_env( esp_gatt_if_t gatts_if,
 void exec_write_event_env(prepare_type_env_t *prepare_write_env, esp_ble_gatts_cb_param_t *param)
 {
   if (param->exec_write.exec_write_flag == ESP_GATT_PREP_WRITE_EXEC && prepare_write_env->prepare_buf) {
-      esp_log_buffer_hex(TAG, prepare_write_env->prepare_buf, prepare_write_env->prepare_len);
+      ESP_LOG_BUFFER_HEX(TAG, prepare_write_env->prepare_buf, prepare_write_env->prepare_len);
   }
   else{
       ESP_LOGI(TAG,"ESP_GATT_PREP_WRITE_CANCEL");
@@ -495,7 +498,7 @@ static void gatts_profile_event_handler(esp_gatts_cb_event_t event,
             
             // the data length of gattc write  must be less than PWRLOG_CHAR_VAL_LEN_MAX.
             ESP_LOGI(TAG, "GATT_WRITE_EVT, handle = %d, value len = %d, value :", param->write.handle, param->write.len);
-            esp_log_buffer_hex(TAG, param->write.value, param->write.len);
+            ESP_LOG_BUFFER_HEX(TAG, param->write.value, param->write.len);
             
             if (attr_table[IDX_CHAR_CFG_A] == param->write.handle && param->write.len == 2) {
 
@@ -532,7 +535,7 @@ static void gatts_profile_event_handler(esp_gatts_cb_event_t event,
               } 
               else {
                 ESP_LOGE(TAG, "unknown descr value");
-                esp_log_buffer_hex(TAG, param->write.value, param->write.len);
+                ESP_LOG_BUFFER_HEX(TAG, param->write.value, param->write.len);
               }
 
             }
@@ -568,7 +571,7 @@ static void gatts_profile_event_handler(esp_gatts_cb_event_t event,
 
         case ESP_GATTS_CONNECT_EVT:
           ESP_LOGI(TAG, "ESP_GATTS_CONNECT_EVT, conn_id = %d", param->connect.conn_id);
-          esp_log_buffer_hex(TAG, param->connect.remote_bda, 6);
+          ESP_LOG_BUFFER_HEX(TAG, param->connect.remote_bda, 6);
           esp_ble_conn_update_params_t conn_params = {0};
           memcpy(conn_params.bda, param->connect.remote_bda, sizeof(esp_bd_addr_t));
           /* For the iOS system, please refer to Apple official documents about the BLE connection parameters restrictions. */
@@ -714,6 +717,7 @@ void app_main(void)
   ESP_LOGI(TAG, "Enable timer");
   ESP_ERROR_CHECK(gptimer_enable(gptimer));
 
+#if SOC_TEMP_SENSOR_SUPPORTED
   ESP_LOGI(TAG, "Install temperature sensor, expected temp ranger range: 10~50 ℃");
   temperature_sensor_handle_t temp_sensor = NULL;
 
@@ -731,6 +735,9 @@ void app_main(void)
 
   ESP_LOGI(TAG, "Enable temperature sensor");
   ESP_ERROR_CHECK(temperature_sensor_enable(temp_sensor));
+#else
+  ESP_LOGW(TAG, "Internal temperature sensor unavailable on this target; temperature updates disabled");
+#endif
 
   esp_bt_controller_config_t bt_cfg = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
   ret = esp_bt_controller_init(&bt_cfg);
@@ -782,9 +789,12 @@ void app_main(void)
 
   //esp_task_wdt_init();
 
+#if SOC_TEMP_SENSOR_SUPPORTED
   float value;
+#endif
 
   while(1) {
+#if SOC_TEMP_SENSOR_SUPPORTED
     ESP_ERROR_CHECK(temperature_sensor_get_celsius(temp_sensor, &value));
     mcu_temp_value = (uint16_t)(value * 100);
     ESP_LOGI(TAG, "Temperature value %.02f %X ℃", value, mcu_temp_value);
@@ -801,6 +811,7 @@ void app_main(void)
                                   attr_table[IDX_CHAR_VAL_TEMP],
                                   sizeof(mcu_temp_value), 
                                   (uint8_t *)&mcu_temp_value, false);
+#endif
     vTaskDelay(pdMS_TO_TICKS(1000));
     //esp_task_wdt_reset();
   };

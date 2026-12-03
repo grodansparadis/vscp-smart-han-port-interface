@@ -18,8 +18,9 @@ browser. The default user name is `vscp` and the default password `secret`.
 
 | Page | Settings |
 | ---- | -------- |
-| Module | Node name, zone, subzone, security key, encryption level |
+| Module | Node name, [GUID](device-functionality.md#node-guid) (must end in `00:00`), zone, subzone, security key, encryption level |
 | HAN P1 Parser | Meter input, events and alarms. See [HAN P1 parser](p1-parser.md) |
+| Power Sensing | Phase current limits that send VSCP events and write Modbus TCP registers. See [Power sensing](power-sensing.md) |
 | WiFi | Primary and secondary network, static IP |
 | Web interface | Port, user name and password |
 | VSCP Link Srv | VSCP link protocol server (TCP, port 9598) |
@@ -31,3 +32,8 @@ browser. The default user name is `vscp` and the default password `secret`.
 | Logging | Log level and where logs are sent |
 | Backup / Restore | Save or load all settings as a JSON file |
 | Set factory defaults | Erase all settings |
+
+Saving Module settings updates persistent storage without restarting WiFi or
+disconnecting the browser.
+
+[filename](./bottom-copyright.md ':include')

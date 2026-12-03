@@ -90,7 +90,9 @@ current local year and month.
 ```json
 {"running":true,"telegrams":1734,"nocrc":0,"crc-errors":2,"overflows":0,"events":4524,
  "age":640,"header":"ELL5\\253833635_A","last-error":"","telegram":"/ELL5\\253833635_A\r\n\r\n0-0:1.0.0(…",
- "stored":false,"rx-gpio":20,"baudrate":115200,"items":26,"alarms":0}
+ "input-bytes":1220480,"input-telegrams":1734,"stored":false,"rx-gpio":20,"baudrate":115200,
+ "bits":8,"parity":"N","stopbits":1,"rx-invert":false,
+ "guid":"FF:FF:FF:FF:FF:FF:FF:FE:A1:B2:C3:D4:E5:F6:00:00","items":26,"alarms":0}
 ```
 
 | Field | Meaning |
@@ -98,6 +100,10 @@ current local year and month.
 | `telegrams` | Good telegrams since start |
 | `nocrc` | Of those, telegrams without CRC (DSMR < 4) |
 | `crc-errors`, `overflows` | Dropped telegrams |
+| `input-bytes`, `input-telegrams` | Bytes and good telegrams since the input was last set up (start or a change of the serial settings). Bytes without telegrams usually means wrong polarity or speed |
+| `rx-gpio`, `baudrate`, `bits`, `parity`, `stopbits`, `rx-invert` | Meter input settings in use |
+| `guid` | Node GUID. Item events use it with the last byte set to the item's `guid-lsb` |
+| `guid-problem` | Only present if the node GUID breaks the rules (last two bytes not `00:00`, or all zero) |
 | `events` | Events sent |
 | `age` | Milliseconds since the last good telegram, -1 if none |
 | `stored` | `true` if a saved configuration is used, `false` for the defaults |
@@ -126,3 +132,60 @@ Answer: `{"ok":true}`, or HTTP 400 with `{"ok":false,"error":"items[3]: \"vscp-t
 
 Remove the saved configuration and use the built in defaults. Answer as
 above.
+
+## Power sensing
+
+See [Power sensing](power-sensing.md).
+
+### GET /psensestatus.json
+
+```json
+{"age":850,"rules":[{"name":"Charger L1","enable":true,"phase":"L1","value":17.2,
+  "state":"normal","pending":"over","pending-s":4,"need-s":10,
+  "over-count":2,"under-count":2,"repeats":0,"last-ago":3600,"modbus":"under: wrote 0 to holding register 100"}]}
+```
+
+| Field | Meaning |
+| ----- | ------- |
+| `age` | Milliseconds since the last meter reading, -1 if none |
+| `value` | Current in A, `null` if there is no valid reading |
+| `state` | `normal` or `over` |
+| `pending` | `over` or `under` while a limit is passed and the time is still running, else `null` |
+| `pending-s`, `need-s` | Seconds the limit has been passed, and seconds needed |
+| `over-count`, `under-count` | Transitions since start |
+| `repeats` | Over events repeated in the current over period (0 when normal) |
+| `last-ago` | Seconds since the last transition, -1 if none |
+| `modbus` | Result of the last Modbus write, empty if none |
+
+### GET /psenseconfig.json
+
+The configuration in use. See [Power sensing](power-sensing.md#configuration).
+
+### POST /docfgpsense
+
+Save and use a new configuration (at most 6144 bytes). Needs basic
+authentication.
+
+```bash
+curl -u vscp:secret -X POST -H 'Content-Type: application/json' \
+     --data @psense.json http://192.168.1.42/docfgpsense
+```
+
+Answer: `{"ok":true}`, or HTTP 400 with `{"ok":false,"error":"..."}`.
+
+### POST /docfgpsensetest
+
+Write one holding register or coil now, without saving anything. Needs basic
+authentication. `type` is `holding` or `coil`; `multiple` (optional, default
+`false`) selects functions 15/16 instead of 5/6.
+
+```bash
+curl -u vscp:secret -X POST -H 'Content-Type: application/json' \
+     --data '{"host":"192.168.1.20","port":502,"unit":1,"multiple":false,"type":"holding","register":100,"value":1}' \
+     http://192.168.1.42/docfgpsensetest
+```
+
+Answer as above. The error text gives the reason, for example
+`Exception 2: illegal data address` or `Cannot connect to 192.168.1.20:502`.
+
+[filename](./bottom-copyright.md ':include')
