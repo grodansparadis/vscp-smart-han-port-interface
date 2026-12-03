@@ -119,6 +119,8 @@ try 7N1.
   meters) also offer the Norwegian **HAN-NVE** M-Bus format on an RJ45 socket,
   or let you choose the format when you activate the port. RJ12 usually means
   P1, RJ45 usually means M-Bus. Choose **P1** for this node.
+- **Meters:** see [Supported meters](README.md#supported-meters) for meters
+  tested with this node and meters reported to work by other P1 projects.
 - **Binary format on RJ12:** some Aidon meters (6442SE, 653X, for example at
   Tekniska Verken) send binary DLMS/COSEM in HDLC frames on the RJ12 port,
   following version 1.2 of the recommendation, instead of ASCII telegrams.

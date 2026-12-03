@@ -68,6 +68,28 @@ The firmware has been checked against telegrams from:
 | ----- | ------- | ----- |
 | Sagemcom T211 | Sweden (Ellevio) | One telegram per second. Example in `tests/output_example_sagemcom-t211.txt` |
 
+### Reported to work with the same telegram format
+
+The [esphome-p1reader](https://github.com/psvanstrom/esphome-p1reader) project
+reads the same Swedish ASCII P1 telegrams and the same values as this node, and
+lists these meters as verified. They are expected to work here too, but
+have **not been tested with this node**:
+
+| Meter | Grid company (Sweden) | Notes |
+| ----- | --------------------- | ----- |
+| Sagemcom T211 | Ellevio, Skånska Energi | Also tested with this node (above) |
+| Landis+Gyr E360 | | Older meter firmware can stop sending after a while. If telegrams stop until the meter is restarted, ask the grid company about a firmware update |
+| Itron A300 | Borås Elnät | |
+| Sanxing SX631 (S34U18) | Vattenfall | |
+| KAIFA MA304H4**E** | Nacka Energi | **Warning:** not the MA304H4**D**: that one has an M-Bus port with about 27 V on pin 1 and will damage the board |
+| KAIFA CL109 | Öresundskraft | |
+| Aidon | Tekniska Verken | Only when the port sends ASCII P1. Some Aidon meters (6442SE, 653X) send binary HDLC frames instead; the node detects this and the P1 page says so. See [Sweden](han-p1-standards.md#sweden) |
+| Kamstrup Omnia | Göteborg Energi | |
+
+If you run the node on another meter, please report it, with an example
+telegram, in the
+[repository](https://github.com/grodansparadis/vscp-smart-han-port-interface/issues).
+
 Dutch meters that report energy per tariff only (`1-0:1.8.1` and `1-0:1.8.2`)
 are handled: the power page shows the sum of the tariffs.
 
