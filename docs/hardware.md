@@ -52,4 +52,27 @@ serial port is not affected.
 ?> The current firmware drives its LEDs on GPIO2 and GPIO4 (development
 board), not on GPIO0/GPIO1. See [Device functionality](device-functionality.md#leds-and-button).
 
+## Opening the design in KiCad
+
+The schematic uses the `ESP32-C3-WROOM-02` symbol from Espressif's KiCad
+library, which is not in the repository. The project's symbol library table
+(`kicad/sym-lib-table`) expects it at:
+
+```
+kicad/lib/espressif-kicad-addon/symbols/Espressif.kicad_sym
+```
+
+To set it up:
+
+1. Download the library from
+   [espressif/kicad-libraries](https://github.com/espressif/kicad-libraries)
+   (version 4.0.0 is used), or install *Espressif Library* with KiCad's
+   Plugin and Content Manager.
+2. Copy its contents (the `symbols`, `footprints` and `3dmodels` folders and
+   `metadata.json`) to `kicad/lib/espressif-kicad-addon/`.
+
+`kicad/lib/` is listed in `.gitignore`, so the library stays out of commits.
+Without it, KiCad shows the ESP32-C3 module as a missing symbol. The rest of
+the schematic and the PCB open normally.
+
 [filename](./bottom-copyright.md ':include')
