@@ -56,3 +56,11 @@ kicad/ble-han-port-if-backups
 #Ignore vscode AI rules
 .github/instructions/codacy.instructions.md
 
+
+# Local KiCad libraries (large, not part of the project)
+kicad/lib/
+
+# KiCad lock, autosave and backup files
+kicad/~*.lck
+kicad/_autosave-*
+kicad/*.bak
