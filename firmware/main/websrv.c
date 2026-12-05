@@ -2045,9 +2045,9 @@ psense_authorized(httpd_req_t *req)
   size_t len = httpd_req_get_hdr_value_len(req, "Authorization") + 1;
   if (len > 1) {
     char *hdr  = (char *) calloc(len, 1);
-    char *cred = http_auth_basic(DEFAULT_VSCP_LINK_USER, DEFAULT_VSCP_LINK_PASSWORD);
+    char *cred = http_auth_basic(g_persistent.webUser, g_persistent.webPassword);
     if ((NULL != hdr) && (NULL != cred) && (ESP_OK == httpd_req_get_hdr_value_str(req, "Authorization", hdr, len))) {
-      ok = (0 == strcmp(cred, hdr));
+      ok = secure_str_equal(cred, hdr, len);
     }
     free(hdr);
     free(cred);
@@ -6071,20 +6071,21 @@ default_get_handler(httpd_req_t *req)
     }
 
     if (httpd_req_get_hdr_value_str(req, "Authorization", buf, buf_len) == ESP_OK) {
-      ESP_LOGD(TAG, "Found header => Authorization: %s", buf);
+      ESP_LOGD(TAG, "Found an Authorization header");
     }
     else {
       ESP_LOGE(TAG, "No auth value received");
     }
 
-    char *auth_credentials = http_auth_basic(DEFAULT_VSCP_LINK_USER, DEFAULT_VSCP_LINK_PASSWORD);
+    // The web interface user, not the link server's
+    char *auth_credentials = http_auth_basic(g_persistent.webUser, g_persistent.webPassword);
     if (!auth_credentials) {
       ESP_LOGE(TAG, "No enough memory for basic authorization credentials");
       free(buf);
       return ESP_ERR_NO_MEM;
     }
 
-    if (strncmp(auth_credentials, buf, buf_len)) {
+    if (!secure_str_equal(auth_credentials, buf, buf_len)) {
       ESP_LOGE(TAG, "Not authenticated");
       httpd_resp_set_status(req, HTTPD_401);
       httpd_resp_set_type(req, "application/json");

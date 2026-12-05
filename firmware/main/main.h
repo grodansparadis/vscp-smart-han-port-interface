@@ -88,13 +88,18 @@ NVS_GET_OR_SET_DEFAULT(
 /*
 NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "webUser", g_persistent.webUser, "vscp", TAG);
 */
+// Keys whose values must not be written to the log
+#define nvs_key_is_secret(key)                                                                                         \
+  ((NULL != strstr((key), "Pass")) || (NULL != strstr((key), "pass")) || (NULL != strstr((key), "Pw")) ||              \
+   (NULL != strstr((key), "Key")) || (NULL != strstr((key), "key")) || (NULL != strstr((key), "Secret")))
+
 #define NVS_GET_OR_SET_DEFAULT_STR(handle, key, var, defval, logtag)                                                   \
   do {                                                                                                                 \
     size_t _len   = sizeof(var);                                                                                       \
     esp_err_t _rv = nvs_get_str((handle), (key), (var), &_len);                                                        \
     switch (_rv) {                                                                                                     \
       case ESP_OK:                                                                                                     \
-        ESP_LOGI((logtag), key ": %s", (var));                                                                         \
+        ESP_LOGI((logtag), key ": %s", nvs_key_is_secret(key) ? "********" : (var));                                   \
         break;                                                                                                         \
       case ESP_ERR_NVS_NOT_FOUND:                                                                                      \
         ESP_LOGI((logtag), key " not found in nvs, writing default");                                                  \

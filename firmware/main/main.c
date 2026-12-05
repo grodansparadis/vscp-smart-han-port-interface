@@ -1501,11 +1501,7 @@ event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *ev
         break;
       case NETWORK_PROV_WIFI_CRED_RECV: {
         wifi_sta_config_t *wifi_sta_cfg = (wifi_sta_config_t *) event_data;
-        ESP_LOGI(TAG,
-                 "Received Wi-Fi credentials"
-                 "\n\tSSID     : %s\n\tPassword : %s",
-                 (const char *) wifi_sta_cfg->ssid,
-                 (const char *) wifi_sta_cfg->password);
+        ESP_LOGI(TAG, "Received Wi-Fi credentials for SSID %s", (const char *) wifi_sta_cfg->ssid);
 
         // Automatically save provisioned credentials as primary WiFi configuration
         strncpy(g_persistent.wifiPrimarySsid, (char *) wifi_sta_cfg->ssid, sizeof(g_persistent.wifiPrimarySsid) - 1);
