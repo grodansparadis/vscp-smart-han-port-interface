@@ -158,6 +158,8 @@ node_persistent_config_t g_persistent = {
   .wifiStaticNetmask     = DEFAULT_WIFI_STATIC_NETMASK,
   .wifiStaticGateway     = DEFAULT_WIFI_STATIC_GATEWAY,
   .wifiStaticDns         = DEFAULT_WIFI_STATIC_DNS,
+  .wifiTxPower           = CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM,
+  .radioDelay            = CONFIG_SMP1_POWERUP_RADIO_DELAY_MS,
 
   .enableVscpLink = DEFAULT_VSCP_LINK_ENABLE,
   .vscplinkPort   = DEFAULT_VSCP_LINK_PORT,
@@ -917,6 +919,30 @@ initPersistentStorage(void)
                              DEFAULT_WIFI_STATIC_GATEWAY,
                              TAG);
   NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "wifiStaDns", g_persistent.wifiStaticDns, DEFAULT_WIFI_STATIC_DNS, TAG);
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "wifiTxPower",
+                         g_persistent.wifiTxPower,
+                         CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM,
+                         TAG,
+                         "%d");
+  NVS_GET_OR_SET_DEFAULT(u16,
+                         nvs_get_u16,
+                         nvs_set_u16,
+                         g_nvsHandle,
+                         "radioDelay",
+                         g_persistent.radioDelay,
+                         CONFIG_SMP1_POWERUP_RADIO_DELAY_MS,
+                         TAG,
+                         "%d");
+  if ((g_persistent.wifiTxPower < 2) || (g_persistent.wifiTxPower > 20)) {
+    g_persistent.wifiTxPower = CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM;
+  }
+  if (g_persistent.radioDelay > 5000) {
+    g_persistent.radioDelay = 5000;
+  }
 
   // * * * VSCP link persistent configuration * * *
   NVS_GET_OR_SET_DEFAULT(u8,
@@ -1311,12 +1337,19 @@ wifi_schedule_reconnect(void)
 }
 
 // Cap the transmit power (P1 supply limit). Call after esp_wifi_start().
-static void
-wifi_apply_tx_power(void)
+void
+smp1_wifi_apply_tx_power(void)
 {
-  esp_err_t rv = esp_wifi_set_max_tx_power((int8_t) (CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM * 4));
+  uint8_t dbm = g_persistent.wifiTxPower;
+  if ((dbm < 2) || (dbm > 20)) {
+    dbm = CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM;
+  }
+  esp_err_t rv = esp_wifi_set_max_tx_power((int8_t) (dbm * 4)); // Unit 0.25 dBm
   if (ESP_OK != rv) {
     ESP_LOGW(TAG, "Could not set the WiFi transmit power: %s", esp_err_to_name(rv));
+  }
+  else {
+    ESP_LOGI(TAG, "WiFi transmit power limited to %u dBm", dbm);
   }
 }
 
@@ -1628,7 +1661,7 @@ event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *ev
   else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
     // WiFi station started: limit the transmit power before the first
     // connection attempt, then connect
-    wifi_apply_tx_power();
+    smp1_wifi_apply_tx_power();
     esp_wifi_connect();
   }
   else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
@@ -1694,25 +1727,33 @@ event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *ev
  * connection to the configured access point. Used after successful provisioning
  * when credentials are already stored.
  */
+// Station configuration from the stored networks: the primary, or the
+// secondary when no primary is set. Sets s_wifi_use_secondary.
 static void
-wifi_init_sta(void)
+wifi_sta_build_config(wifi_config_t *wifi_cfg)
 {
-  wifi_config_t wifi_cfg = { 0 };
-
+  memset(wifi_cfg, 0, sizeof(*wifi_cfg));
   s_wifi_use_secondary = false;
   s_wifi_retry_counter = 0;
 
   if ('\0' != g_persistent.wifiPrimarySsid[0]) {
-    strncpy((char *) wifi_cfg.sta.ssid, g_persistent.wifiPrimarySsid, sizeof(wifi_cfg.sta.ssid) - 1);
-    strncpy((char *) wifi_cfg.sta.password, g_persistent.wifiPrimaryPassword, sizeof(wifi_cfg.sta.password) - 1);
+    strncpy((char *) wifi_cfg->sta.ssid, g_persistent.wifiPrimarySsid, sizeof(wifi_cfg->sta.ssid) - 1);
+    strncpy((char *) wifi_cfg->sta.password, g_persistent.wifiPrimaryPassword, sizeof(wifi_cfg->sta.password) - 1);
     ESP_LOGI(TAG, "Using primary WiFi profile: %s", g_persistent.wifiPrimarySsid);
   }
   else if ('\0' != g_persistent.wifiSecondarySsid[0]) {
-    strncpy((char *) wifi_cfg.sta.ssid, g_persistent.wifiSecondarySsid, sizeof(wifi_cfg.sta.ssid) - 1);
-    strncpy((char *) wifi_cfg.sta.password, g_persistent.wifiSecondaryPassword, sizeof(wifi_cfg.sta.password) - 1);
+    strncpy((char *) wifi_cfg->sta.ssid, g_persistent.wifiSecondarySsid, sizeof(wifi_cfg->sta.ssid) - 1);
+    strncpy((char *) wifi_cfg->sta.password, g_persistent.wifiSecondaryPassword, sizeof(wifi_cfg->sta.password) - 1);
     s_wifi_use_secondary = true;
     ESP_LOGW(TAG, "Primary SSID not set. Starting with secondary WiFi profile: %s", g_persistent.wifiSecondarySsid);
   }
+}
+
+static void
+wifi_init_sta(void)
+{
+  wifi_config_t wifi_cfg;
+  wifi_sta_build_config(&wifi_cfg);
 
   /* Start Wi-Fi in station mode */
   ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
@@ -1806,9 +1847,25 @@ smp1_reconfigure_wifi_sta(void)
     return rv;
   }
 
+  // No delayed reconnect from an earlier disconnect, and start the back-off
+  // from the beginning
+  if (NULL != s_wifi_reconnect_timer) {
+    esp_timer_stop(s_wifi_reconnect_timer);
+  }
+  s_wifi_backoff_step = 0;
+
   rv = esp_wifi_disconnect();
   if ((ESP_OK != rv) && (ESP_ERR_WIFI_NOT_CONNECT != rv) && (ESP_ERR_WIFI_NOT_STARTED != rv)) {
     ESP_LOGW(TAG, "esp_wifi_disconnect failed: %s", esp_err_to_name(rv));
+  }
+
+  // Networks as stored now (SSID and password may have changed)
+  wifi_config_t wifi_cfg;
+  wifi_sta_build_config(&wifi_cfg);
+  rv = esp_wifi_set_config(WIFI_IF_STA, &wifi_cfg);
+  if (ESP_OK != rv) {
+    ESP_LOGW(TAG, "esp_wifi_set_config failed: %s", esp_err_to_name(rv));
+    return rv;
   }
 
   rv = esp_wifi_connect();
@@ -1819,6 +1876,27 @@ smp1_reconfigure_wifi_sta(void)
 
   ESP_LOGI(TAG, "WiFi station reconfiguration requested");
   return ESP_OK;
+}
+
+static void
+wifi_reconfigure_cb(void *arg)
+{
+  smp1_reconfigure_wifi_sta();
+}
+
+esp_err_t
+smp1_reconfigure_wifi_sta_later(uint32_t delay_ms)
+{
+  static esp_timer_handle_t s_timer = NULL;
+  if (NULL == s_timer) {
+    const esp_timer_create_args_t args = { .callback = wifi_reconfigure_cb, .name = "wifi_reconf" };
+    esp_err_t rv                       = esp_timer_create(&args, &s_timer);
+    if (ESP_OK != rv) {
+      return rv;
+    }
+  }
+  esp_timer_stop(s_timer);
+  return esp_timer_start_once(s_timer, (uint64_t) delay_ms * 1000);
 }
 
 /**
@@ -2053,22 +2131,8 @@ app_main(void)
   //                GPIO Configuration (Status LEDs) ande buttons
   // ============================================================================
 
-  gpio_config_t io_conf = {};
-
-  // Configure LED GPIO pins as outputs without interrupts
-  io_conf.intr_type    = GPIO_INTR_DISABLE;   // No interrupts
-  io_conf.mode         = GPIO_MODE_OUTPUT;    // Output mode
-  io_conf.pin_bit_mask = GPIO_OUTPUT_PIN_SEL; // LED pin mask
-  io_conf.pull_down_en = 0;                   // No pull-down
-  io_conf.pull_up_en   = 0;                   // No pull-up
-
-  // Apply GPIO configuration
-  gpio_config(&io_conf);
-
-  // Initialize status LEDs (active high)
-  gpio_set_level(LED_WIFI_GPIO, 1);   // Connection status LED
-  gpio_set_level(LED_STATUS_GPIO, 1); // Activity indicator LED
-
+  // The LED indicator component configures the LED pins as outputs itself
+  // (configuring them here as well gave "conflict found for GPIO" warnings)
   led_indicator_init(&led_handle_wifi, LED_WIFI_GPIO);
   ret = led_indicator_start(led_handle_wifi, BLINK_CONNECTING);
 
@@ -2186,15 +2250,13 @@ app_main(void)
   // (RF calibration) draws the highest current peaks. The delay gives the
   // reservoir capacitor (C6) time to charge from the current limited P1 port
   // first. Software restarts skip the delay: the capacitor is already charged.
-#if CONFIG_SMP1_POWERUP_RADIO_DELAY_MS > 0
-  {
+  if (g_persistent.radioDelay > 0) {
     esp_reset_reason_t reason = esp_reset_reason();
     if ((ESP_RST_POWERON == reason) || (ESP_RST_BROWNOUT == reason)) {
-      ESP_LOGI(TAG, "Cold start: waiting %d ms before starting the radio", CONFIG_SMP1_POWERUP_RADIO_DELAY_MS);
-      vTaskDelay(pdMS_TO_TICKS(CONFIG_SMP1_POWERUP_RADIO_DELAY_MS));
+      ESP_LOGI(TAG, "Cold start: waiting %u ms before starting the radio", g_persistent.radioDelay);
+      vTaskDelay(pdMS_TO_TICKS(g_persistent.radioDelay));
     }
   }
-#endif
 
   // Initialize WiFi driver with default configuration
   wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();

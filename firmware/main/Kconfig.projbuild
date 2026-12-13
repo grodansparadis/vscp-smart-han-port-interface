@@ -106,7 +106,8 @@ menu "VSCP Smart meter i/f Configuration"
             BLE are started. The radio start draws the highest current peaks,
             and the P1 port gives at most 250 mA. The delay lets the reservoir
             capacitor (C6) charge first. Software restarts are not delayed.
-            0 turns the delay off.
+            0 turns the delay off. This is the default: it can be changed
+            on the WiFi page of the web interface (Power).
 
     config SMP1_WIFI_MAX_TX_POWER_DBM
         int "Maximum WiFi transmit power (dBm)"
@@ -117,5 +118,6 @@ menu "VSCP Smart meter i/f Configuration"
             starts. Transmitting draws the highest current, and the P1 port
             gives at most 250 mA. 11 dBm lowers the peaks. Raise it if the
             node is far from the access point and the connection is poor.
-            The ESP32-C3 maximum is 20 dBm.
+            The ESP32-C3 maximum is 20 dBm. This is the default: it can be
+            changed on the WiFi page of the web interface (Power).
 endmenu

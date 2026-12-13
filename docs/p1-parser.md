@@ -143,6 +143,7 @@ for example `items[3]: "vscp-type" is missing`.
 {
   "serial": {"baudrate": 115200, "bits": 8, "parity": "N", "stopbits": 1, "rx-gpio": 20, "rx-invert": false},
   "event-interval": 10,
+  "event-gap": 50,
   "items": [
     {"token": "1-0:1.8.0", "description": "Active energy import (from grid)", "vscp-class": 1040, "vscp-type": 13, "sensorindex": 0, "guid-lsb": 0, "zone": 0, "subzone": 0, "factor": 1, "units": {"kWh": 1}, "store": "energy_out"}
   ],
@@ -176,7 +177,8 @@ items would then produce 26 events a second, so the default is `10`.
 
 WiFi transmission draws the most current, and the P1 port gives at most
 250 mA. So the measurement events of one interval are not sent all at once:
-they are sent evenly spread over 90 % of the interval, at least 50 ms apart.
+they are sent evenly spread over 90 % of the interval, at least
+[`event-gap`](#event-gap) apart.
 With 26 items and `event-interval` 10, one event goes out about every 0.35 s.
 With `0` the events are spread over the time between two telegrams. If the
 meter sends less often than `event-interval`, the telegram interval is used.
@@ -187,6 +189,13 @@ waiting, so the queue stays short and no stale values are sent.
 
 Each event keeps the time stamp of its reading, so the spreading does not
 change the measured time. Alarms are sent at once.
+
+### event-gap
+
+Shortest time in milliseconds between two measurement events, 0-5000. The
+default is `50`. The events of an interval are spread evenly over it (see
+[Spreading the events](#spreading-the-events)), but never closer than this.
+`0` means no minimum.
 
 #### Averaging
 

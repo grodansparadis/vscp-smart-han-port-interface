@@ -82,6 +82,17 @@ Under **Configuration → WiFi** you can then set:
 
 - a primary and a secondary (fallback) network
 - a static IPv4 address, netmask, gateway and DNS server instead of DHCP
+- under **Power**, the maximum transmit power, 2–20 dBm (default 11). The
+  P1 port gives at most 250 mA, and transmitting draws the most current.
+  Raise it if the connection is poor. It is applied at once.
+- under **Power**, the radio start delay after power-up, 0–5000 ms
+  (default 500), so the reservoir capacitor can charge before WiFi starts.
+  It is used at the next power-up
+
+When you save a changed network, password or IP setting, the node reconnects
+with it about a second after the page has replied. With a new static IP
+address, open the web page at that address. Changing only the power settings
+does not reconnect.
 
 Only 2.4 GHz networks are supported (ESP32-C3).
 

@@ -314,6 +314,8 @@ typedef struct {
   char wifiStaticNetmask[16];     // Static IPv4 netmask
   char wifiStaticGateway[16];     // Static IPv4 gateway
   char wifiStaticDns[16];         // Static IPv4 DNS server
+  uint8_t wifiTxPower;            // Maximum WiFi transmit power in dBm (2-20), P1 supply limit
+  uint16_t radioDelay;            // Wait (ms) before the radio starts after power-up, 0-5000
 
   // web server
   uint16_t webPort;     // Web server port
@@ -528,6 +530,22 @@ secure_zero(void *buf, size_t len);
 
 esp_err_t
 smp1_reconfigure_wifi_sta(void);
+
+/**
+ * @fn smp1_reconfigure_wifi_sta_later
+ * @brief Run smp1_reconfigure_wifi_sta() after delay_ms, so that a web page
+ *        can send its reply before the connection drops.
+ */
+esp_err_t
+smp1_reconfigure_wifi_sta_later(uint32_t delay_ms);
+
+/**
+ * @fn smp1_wifi_apply_tx_power
+ * @brief Set the maximum WiFi transmit power from g_persistent.wifiTxPower.
+ *        WiFi must be started.
+ */
+void
+smp1_wifi_apply_tx_power(void);
 
 /**
  * @fn dispatch_event_to_transports

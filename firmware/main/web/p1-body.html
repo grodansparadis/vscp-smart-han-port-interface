@@ -129,6 +129,9 @@
       <tr><td><code>event-interval</code></td><td>Seconds between measurement events, 0 = every telegram.
         Power, current and voltage are sent as the average over the interval, energy totals as the latest
         value (see <code>average</code>). Alarms are always checked on every telegram.</td></tr>
+      <tr><td><code>event-gap</code></td><td>Shortest time in ms between two measurement events, 0-5000 (default 50).
+        The events of an interval are spread evenly over it, but never closer than this, to keep the WiFi current
+        peaks apart on the 250 mA P1 supply.</td></tr>
       <tr><td><code>items[]</code></td><td><code>token</code> OBIS code (matched at the start of the line), <code>description</code>,
         <code>vscp-class</code> (10, 60, 65, 1040 or 1060), <code>vscp-type</code>, <code>sensorindex</code>,
         <code>guid-lsb</code> (0-255, see below), <code>zone</code>, <code>subzone</code>, <code>factor</code> (value is multiplied by it),

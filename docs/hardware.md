@@ -109,12 +109,14 @@ slowly so that C6 can charge before the ESP32 draws its high current peaks:
 3. **Later ESP32 reset release.** C1 on EN is 10 µF (was 1 µF). With R2
    (10 kΩ) the module comes out of reset about 0.1 s after +3.3 V is up.
 4. **Firmware.** After a power-on or brownout reset the firmware waits
-   500 ms before it starts WiFi and BLE (`CONFIG_SMP1_POWERUP_RADIO_DELAY_MS`).
-   It also limits the WiFi transmit power to 11 dBm
-   (`CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM`), does only a partial RF calibration
+   500 ms before it starts WiFi and BLE. It also limits the WiFi transmit
+   power to 11 dBm. Both are set under **Configuration → WiFi → Power**
+   (the defaults come from `CONFIG_SMP1_POWERUP_RADIO_DELAY_MS` and
+   `CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM`). It does only a partial RF calibration
    at start, waits longer and longer (1, 2, 4, 8, 16, then 30 s) between WiFi
    reconnect attempts, and spreads the measurement events over the event
-   interval (see [Spreading the events](p1-parser.md#spreading-the-events)).
+   interval, at least `event-gap` (50 ms) apart (see
+   [Spreading the events](p1-parser.md#spreading-the-events)).
 
 A larger reservoir on the 5 V side (after U4), as some P1 designs use, helps
 only if the 3.3 V converter works down to about 4 V input. Check the

@@ -2441,6 +2441,8 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddStringToObject(persistent, "wifiStaticNetmask", g_persistent.wifiStaticNetmask);
   cJSON_AddStringToObject(persistent, "wifiStaticGateway", g_persistent.wifiStaticGateway);
   cJSON_AddStringToObject(persistent, "wifiStaticDns", g_persistent.wifiStaticDns);
+  cJSON_AddNumberToObject(persistent, "wifiTxPower", g_persistent.wifiTxPower);
+  cJSON_AddNumberToObject(persistent, "radioDelay", g_persistent.radioDelay);
 
   cJSON_AddNumberToObject(persistent, "webPort", g_persistent.webPort);
   cJSON_AddStringToObject(persistent, "webUser", g_persistent.webUser);
@@ -2683,6 +2685,8 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_str(g_nvsHandle, "wifiStaMask", g_persistent.wifiStaticNetmask);
   rv |= nvs_set_str(g_nvsHandle, "wifiStaGw", g_persistent.wifiStaticGateway);
   rv |= nvs_set_str(g_nvsHandle, "wifiStaDns", g_persistent.wifiStaticDns);
+  rv |= nvs_set_u8(g_nvsHandle, "wifiTxPower", g_persistent.wifiTxPower);
+  rv |= nvs_set_u16(g_nvsHandle, "radioDelay", g_persistent.radioDelay);
 
   rv |= nvs_set_u16(g_nvsHandle, "webPort", g_persistent.webPort);
   rv |= nvs_set_str(g_nvsHandle, "webUser", g_persistent.webUser);
@@ -2948,6 +2952,14 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_str(persistent, "wifiStaticNetmask", g_persistent.wifiStaticNetmask, sizeof(g_persistent.wifiStaticNetmask));
   backup_json_get_str(persistent, "wifiStaticGateway", g_persistent.wifiStaticGateway, sizeof(g_persistent.wifiStaticGateway));
   backup_json_get_str(persistent, "wifiStaticDns", g_persistent.wifiStaticDns, sizeof(g_persistent.wifiStaticDns));
+  backup_json_get_u8(persistent, "wifiTxPower", &g_persistent.wifiTxPower);
+  if ((g_persistent.wifiTxPower < 2) || (g_persistent.wifiTxPower > 20)) {
+    g_persistent.wifiTxPower = CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM;
+  }
+  backup_json_get_u16(persistent, "radioDelay", &g_persistent.radioDelay);
+  if (g_persistent.radioDelay > 5000) {
+    g_persistent.radioDelay = 5000;
+  }
   backup_json_get_u16(persistent, "webPort", &g_persistent.webPort);
   backup_json_get_str(persistent, "webUser", g_persistent.webUser, sizeof(g_persistent.webUser));
   backup_json_get_secret_str(persistent, "webPassword", g_persistent.webPassword, sizeof(g_persistent.webPassword));
@@ -3628,6 +3640,28 @@ config_wifi_get_handler(httpd_req_t *req)
   sprintf(buf, "</fieldset><br>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
+  // Power: the P1 port gives at most 250 mA, and WiFi transmission is the
+  // largest load
+  sprintf(buf, "<fieldset><legend>Power (P1 supply, at most 250 mA)</legend>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "Max transmit power (dBm, 2-20):<input type=\"number\" name=\"tx_power\" value=\"%u\" min=\"2\" "
+          "max=\"20\" size=\"5\"><br><small>Lower draws less current at each transmission. Raise it if the "
+          "connection is poor. Applied at once.</small>",
+          g_persistent.wifiTxPower);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<br>Radio start delay after power-up (ms, 0-5000):<input type=\"number\" name=\"radio_delay\" "
+          "value=\"%u\" min=\"0\" max=\"5000\" size=\"5\"><br><small>Lets the reservoir capacitor charge "
+          "before WiFi starts. Used at the next power-up.</small>",
+          g_persistent.radioDelay);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf, "</fieldset><br>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
   sprintf(buf, "<fieldset><legend>Available WiFi Networks (Click SSID to copy to Primary/Secondary)</legend>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
@@ -3745,12 +3779,44 @@ wifi_scan_done:
 // do_config_wifi_get_handler
 //
 
+// Network settings that need a reconnect when they change
+typedef struct {
+  char priSsid[sizeof(g_persistent.wifiPrimarySsid)];
+  char priPass[sizeof(g_persistent.wifiPrimaryPassword)];
+  char secSsid[sizeof(g_persistent.wifiSecondarySsid)];
+  char secPass[sizeof(g_persistent.wifiSecondaryPassword)];
+  uint8_t staticEnable;
+  char ip[sizeof(g_persistent.wifiStaticIp)];
+  char mask[sizeof(g_persistent.wifiStaticNetmask)];
+  char gw[sizeof(g_persistent.wifiStaticGateway)];
+  char dns[sizeof(g_persistent.wifiStaticDns)];
+} wifi_net_snapshot_t;
+
+static void
+wifi_net_snapshot(wifi_net_snapshot_t *s)
+{
+  memset(s, 0, sizeof(*s));
+  strncpy(s->priSsid, g_persistent.wifiPrimarySsid, sizeof(s->priSsid) - 1);
+  strncpy(s->priPass, g_persistent.wifiPrimaryPassword, sizeof(s->priPass) - 1);
+  strncpy(s->secSsid, g_persistent.wifiSecondarySsid, sizeof(s->secSsid) - 1);
+  strncpy(s->secPass, g_persistent.wifiSecondaryPassword, sizeof(s->secPass) - 1);
+  s->staticEnable = g_persistent.wifiStaticEnable;
+  strncpy(s->ip, g_persistent.wifiStaticIp, sizeof(s->ip) - 1);
+  strncpy(s->mask, g_persistent.wifiStaticNetmask, sizeof(s->mask) - 1);
+  strncpy(s->gw, g_persistent.wifiStaticGateway, sizeof(s->gw) - 1);
+  strncpy(s->dns, g_persistent.wifiStaticDns, sizeof(s->dns) - 1);
+}
+
 static esp_err_t
 do_config_wifi_get_handler(httpd_req_t *req)
 {
   esp_err_t rv;
   char *buf;
   size_t buf_len;
+  bool net_changed = false;
+  wifi_net_snapshot_t before, after;
+
+  wifi_net_snapshot(&before);
 
   // Read URL query string length and allocate memory for length + 1,
   // extra byte for null termination
@@ -3919,6 +3985,31 @@ do_config_wifi_get_handler(httpd_req_t *req)
         }
       }
 
+      // Maximum transmit power (dBm)
+      if (ESP_OK == (rv = httpd_query_key_value(buf, "tx_power", param, WEBPAGE_PARAM_SIZE))) {
+        int dbm = atoi(param);
+        if ((dbm >= 2) && (dbm <= 20)) {
+          g_persistent.wifiTxPower = (uint8_t) dbm;
+          rv                       = nvs_set_u8(g_nvsHandle, "wifiTxPower", g_persistent.wifiTxPower);
+          if (rv != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to update transmit power [%s]", esp_err_to_name(rv));
+          }
+          smp1_wifi_apply_tx_power();
+        }
+      }
+
+      // Radio start delay after power-up (ms)
+      if (ESP_OK == (rv = httpd_query_key_value(buf, "radio_delay", param, WEBPAGE_PARAM_SIZE))) {
+        int ms = atoi(param);
+        if ((ms >= 0) && (ms <= 5000)) {
+          g_persistent.radioDelay = (uint16_t) ms;
+          rv                      = nvs_set_u16(g_nvsHandle, "radioDelay", g_persistent.radioDelay);
+          if (rv != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to update radio delay [%s]", esp_err_to_name(rv));
+          }
+        }
+      }
+
       rv = nvs_commit(g_nvsHandle);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to commit updates to nvs\n");
@@ -3929,11 +4020,30 @@ do_config_wifi_get_handler(httpd_req_t *req)
 
     free(buf);
   }
+
+  wifi_net_snapshot(&after);
+  net_changed = (0 != memcmp(&before, &after, sizeof(before)));
+  secure_zero(&before, sizeof(before)); // Holds passwords
+  secure_zero(&after, sizeof(after));
+
   const char *resp_str =
-    "<html><head><meta charset='utf-8'><meta http-equiv=\"refresh\" content=\"2;url=cfgwifi\" "
-    "/><style>" WEBPAGE_STYLE_CSS "</style></head><body><h2 class=\"name\">Saving WiFi configuration...<br>"
-    "Device will apply network settings and reconnect.</h2></body></html>";
+    net_changed
+      ? "<html><head><meta charset='utf-8'><meta http-equiv=\"refresh\" content=\"5;url=cfgwifi\" "
+        "/><style>" WEBPAGE_STYLE_CSS "</style></head><body><h2 class=\"name\">Saving WiFi configuration...<br>"
+        "Device will apply network settings and reconnect.<br>If the IP address changed, open the page at the "
+        "new address.</h2></body></html>"
+      : "<html><head><meta charset='utf-8'><meta http-equiv=\"refresh\" content=\"2;url=cfgwifi\" "
+        "/><style>" WEBPAGE_STYLE_CSS "</style></head><body><h2 class=\"name\">Saving WiFi configuration..."
+        "</h2></body></html>";
   httpd_resp_send(req, resp_str, HTTPD_RESP_USE_STRLEN);
+
+  // Reconnect with the new network settings once the reply has been sent
+  if (net_changed) {
+    rv = smp1_reconfigure_wifi_sta_later(1000);
+    if (ESP_OK != rv) {
+      ESP_LOGE(TAG, "Could not schedule the WiFi reconnect: %s", esp_err_to_name(rv));
+    }
+  }
 
   return ESP_OK;
 }

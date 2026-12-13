@@ -70,7 +70,7 @@
 #define TIME_VALID_S    1700000000LL
 #define HAN_PACE_MAX    (HAN_MAX_ITEMS * 2) // Measurement events waiting to be spread out
 #define HAN_PACE_USE    90                  // Percent of the period used, so a batch ends before the next
-#define HAN_PACE_MIN_GAP_MS 50              // Shortest time between two paced events
+#define HAN_PACE_MIN_GAP_MS 50              // Default for "event-gap": shortest time between two paced events
 #define HAN_PACE_STACK  4096
 
 extern node_persistent_config_t g_persistent;
@@ -129,6 +129,7 @@ typedef struct {
   int repeat_gpio;    // Repeater output (echo of the meter data), -1 = off
   bool repeat_invert; // Invert the repeater output in the UART
   uint32_t event_interval; // Seconds
+  uint32_t event_gap;      // Shortest time between two paced events (ms)
   int nitems;
   han_item_t items[HAN_MAX_ITEMS];
   int nalarms;
@@ -481,6 +482,7 @@ parse_config(const char *json, han_config_t *cfg, char *err, size_t n)
   cfg->rx_gpio        = 20;
   cfg->repeat_gpio    = -1;
   cfg->event_interval = 0;
+  cfg->event_gap      = HAN_PACE_MIN_GAP_MS;
 
   cJSON *root = cJSON_Parse(json);
   if (NULL == root) {
@@ -556,6 +558,12 @@ parse_config(const char *json, han_config_t *cfg, char *err, size_t n)
     goto done;
   }
   cfg->event_interval = (uint32_t) interval;
+
+  int gap;
+  if (!get_int(root, "event-gap", &gap, HAN_PACE_MIN_GAP_MS, 0, 5000, err, n, "config")) {
+    goto done;
+  }
+  cfg->event_gap = (uint32_t) gap;
 
   const cJSON *items = cJSON_GetObjectItemCaseSensitive(root, "items");
   if (NULL != items) {
@@ -740,17 +748,17 @@ pace_add(const vscp_event_t *ev, int key)
   }
 }
 
-// Spread the queued events over period_ms, at least HAN_PACE_MIN_GAP_MS
-// apart. The first event goes at once.
+// Spread the queued events over period_ms, at least gap_ms apart. The first
+// event goes at once.
 static void
-pace_commit(int64_t period_ms)
+pace_commit(int64_t period_ms, int64_t gap_ms)
 {
   xSemaphoreTake(s_pace_mutex, portMAX_DELAY);
   int n       = s_pace_n - s_pace_next;
   s_pace_t0   = esp_timer_get_time();
   s_pace_slot = (n > 1) ? (period_ms * 1000 * HAN_PACE_USE / 100) / n : 0;
-  if (s_pace_slot < (int64_t) HAN_PACE_MIN_GAP_MS * 1000) {
-    s_pace_slot = (int64_t) HAN_PACE_MIN_GAP_MS * 1000;
+  if (s_pace_slot < gap_ms * 1000) {
+    s_pace_slot = gap_ms * 1000;
   }
   xSemaphoreGive(s_pace_mutex);
   xTaskNotifyGive(s_pace_task);
@@ -1080,12 +1088,13 @@ handle_telegram(const p1_parser_t *p)
   if (period_ms < tel_ms) {
     period_ms = tel_ms;
   }
+  int64_t gap_ms = (int64_t) s_cfg.event_gap;
 
   p1_for_each_line(p->buf, p->len, on_line, &ctx, header, sizeof(header));
   xSemaphoreGive(s_cfg_mutex);
 
   if (ctx.send) {
-    pace_commit(period_ms);
+    pace_commit(period_ms, gap_ms);
   }
 
   // Dutch meters only report per tariff

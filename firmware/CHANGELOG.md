@@ -4,6 +4,11 @@
 
 ### Added
 
+- Settings for the power use: **Max transmit power** (2-20 dBm) and **Radio
+  start delay after power-up** (0-5000 ms) on the WiFi page, stored in NVS
+  (`wifiTxPower`, `radioDelay`) and in the backup file. The Kconfig options
+  are now their defaults. `event-gap` (ms, default 50) in the P1 parser
+  configuration sets the shortest time between two paced events.
 - WiFi transmit power limit, set when the station starts
   (`CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM`, default 11 dBm). The PHY start-up
   limit (`CONFIG_ESP_PHY_MAX_WIFI_TX_POWER`) is also 11 dBm.

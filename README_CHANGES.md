@@ -7,6 +7,7 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+- Settings: WiFi transmit power and radio start delay on the WiFi page (Power), `event-gap` in the P1 parser configuration
 - Rev D schematic: TPS2553 current limit switch U4 (R15 150 kΩ, about 180 mA) replaces the Q3 soft start; C6 1000 µF low ESR
 - WiFi: transmit power limited to 11 dBm (`CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM`), partial RF calibration at start, reconnect back-off 1, 2, 4, 8, 16, 30 s
 - Paced events at least 50 ms apart; a newer reading replaces a stale one still waiting in the queue
