@@ -1,0 +1,4 @@
+CONFIG_IDF_TARGET="esp32c3"
+
+# Log on the USB serial/JTAG port of the ESP32-C3; UART1 sends the telegrams
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y

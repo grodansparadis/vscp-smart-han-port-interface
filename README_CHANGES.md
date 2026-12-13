@@ -7,6 +7,7 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+- P1 meter simulator in `simulator/`, for an ESP32-C3 or a PC with a USB to TTL serial adapter (`simulator/pc`): Swedish HAN and Dutch DSMR 5.0.2 telegrams with realistic random values, host test against the reader's parser
 - Fix: saving the WiFi page reconnects with changed network and IP settings; LED pins no longer configured twice
 - Settings: WiFi transmit power and radio start delay on the WiFi page (Power), `event-gap` in the P1 parser configuration
 - Rev D schematic: TPS2553 current limit switch U4 (R15 150 kΩ, about 180 mA) replaces the Q3 soft start; C6 1000 µF low ESR

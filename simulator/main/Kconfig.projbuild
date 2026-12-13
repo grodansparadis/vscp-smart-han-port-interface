@@ -1,0 +1,115 @@
+menu "P1 meter simulator"
+
+    choice SIM_PROFILE
+        prompt "Meter profile"
+        default SIM_PROFILE_SE
+        help
+            Which kind of meter to look like.
+
+        config SIM_PROFILE_SE
+            bool "Swedish HAN port (Branschrekommendation v2.0, e.g. Sagemcom T211)"
+        config SIM_PROFILE_NL
+            bool "Dutch DSMR 5.0.2 (tariffs, power failure log, gas meter)"
+    endchoice
+
+    config SIM_HEADER
+        string "Meter identification (header after '/')"
+        default ""
+        help
+            Text of the first telegram line after '/'. Empty uses the profile's
+            default: "ELL5\253833635_A" (SE) or "ISk5\2MT382-1000" (NL).
+
+    config SIM_INTERVAL_S
+        int "Seconds between telegrams"
+        range 1 60
+        default 10 if SIM_PROFILE_SE
+        default 1
+        help
+            DSMR 5 meters send every second. The Swedish recommendation says
+            every 10 seconds, but many Swedish meters send every second too.
+
+    config SIM_BAUD
+        int "Baud rate"
+        default 115200
+        help
+            115200 for DSMR 4/5 and the Swedish HAN port, 9600 for old DSMR 2.2
+            meters (then also choose 7E1).
+
+    config SIM_FORMAT_7E1
+        bool "7 data bits, even parity (DSMR 2.2) instead of 8N1"
+        default n
+
+    config SIM_TX_GPIO
+        int "Data output GPIO"
+        range 0 21
+        default 7
+        help
+            UART1 TX. With the open collector stage from README.md (an NPN
+            transistor), leave "Invert the data output" off. Avoid GPIO2, 8
+            and 9 (strapping), 12-17 (flash) and 18-19 (USB).
+
+    config SIM_TX_INVERT
+        bool "Invert the data output"
+        default n
+        help
+            Off: for the transistor stage in README.md, which inverts the
+            signal as a real meter's open collector output does.
+            On: the GPIO itself gives the P1 signal levels, for a 3.3 V reader
+            or a logic analyser connected directly. Never connect the GPIO
+            directly to a 5 V pull-up.
+
+    config SIM_REQ_GPIO
+        int "Data request input GPIO (-1 = always send)"
+        range -1 21
+        default -1
+        help
+            P1 pin 2 (data request) through a voltage divider, see README.md.
+            When set, telegrams are only sent while the reader holds the line
+            high, as a real meter does.
+
+    config SIM_LED_GPIO
+        int "LED GPIO, on while a telegram is sent (-1 = none)"
+        range -1 21
+        default -1
+
+    config SIM_LED_ACTIVE_LOW
+        bool "LED is active low"
+        default y
+        depends on SIM_LED_GPIO >= 0
+
+    config SIM_SOLAR
+        bool "Simulate solar panels (export at daytime)"
+        default y
+
+    config SIM_SOLAR_W
+        int "Solar peak power (W)"
+        range 100 30000
+        default 6000
+        depends on SIM_SOLAR
+
+    config SIM_START_KWH
+        int "Energy import total at start (kWh)"
+        range 0 999999
+        default 11350
+
+    config SIM_START_TIME
+        string "Meter time at start (YYYY-MM-DD hh:mm:ss, empty = build time)"
+        default ""
+
+    config SIM_SEED
+        int "Random seed (0 = new random values at every start)"
+        default 0
+
+    config SIM_BAD_CRC_PERCENT
+        int "Telegrams with a wrong CRC (percent)"
+        range 0 100
+        default 0
+        help
+            Sends this share of the telegrams with a wrong CRC, to test that
+            the reader rejects them.
+
+    config SIM_ECHO
+        bool "Print every telegram on the console"
+        default n
+
+endmenu

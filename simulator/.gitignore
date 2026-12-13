@@ -1,0 +1,5 @@
+sdkconfig
+sdkconfig.old
+build/
+pc/p1sim-pc
+pc/test_p1sim

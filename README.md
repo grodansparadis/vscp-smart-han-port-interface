@@ -19,6 +19,13 @@ idf.py -C firmware -j 4 build
 
 Build artifacts are written to `firmware/build/`.
 
+## P1 meter simulator
+
+[simulator/](simulator/) is a separate ESP-IDF project for an ESP32-C3 that
+behaves like a meter's P1 port: realistic, random telegrams (Swedish HAN or
+Dutch DSMR 5.0.2) with the right signal levels and CRC, to test the reader on
+the bench. See [simulator/README.md](simulator/README.md) for the wiring.
+
 ![](images/Screenshot-from-2022-10-18-22-13-59.png)
 
 ![](images/Screenshot-from-2022-10-18-22-36-40.png)
