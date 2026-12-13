@@ -5,6 +5,9 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261203 | akhe | Getting started: VS Code multi-root workspace note — pick the firmware folder with "ESP-IDF: Pick a Workspace Folder" before building |
+| 261203 | akhe | Open box alert: Hall sensor settings page, Alarm / Alarm reset events. ESP32-C3 builds use size optimization |
+| 261203 | akhe | Schematic rev D: open box Hall sensor (SS49E) on GPIO3, two-colour LED D1 on the board |
 | 261203 | akhe | New page: Security, explained for non-experts. Backup file secrets described as scrambled, not encrypted. Random WiFi setup code per node. TLS for the VSCP link server. Known weak spots |
 | 261203 | akhe | Nodes from older firmware get encryption switched on for UDP and multicast once, at the first start |
 | 261203 | akhe | UDP and multicast encrypted by default, AES-128, AES-192 or AES-256 set on the Module page. Websocket login uses the AES variant of the key length, and ws1 binary replies and events are encrypted like the client's frames. P1 parser alarms: an "on" and "off" alarm with the same variable and alarm byte form a pair (one Alarm reset per Alarm) |

@@ -62,6 +62,7 @@
 #include <vscp-firmware-helper.h>
 
 #include "main.h"
+#include "txfilter_store.h"
 #include "udpsrv.h"
 
 #define BUFFER_SIZE 1024
@@ -705,6 +706,11 @@ udpsrv_tx_task(void *pvParameters)
     // Get next event to send. We own it from now on.
     vscp_event_t *pev = NULL;
     if (pdPASS != xQueueReceive(tr_udp.event_queue, (void *) &pev, 500)) {
+      continue;
+    }
+
+    if (!txfilter_allow(TXFILTER_UDP, pev)) {
+      vscp_fwhlp_deleteEvent(&pev);
       continue;
     }
 

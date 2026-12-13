@@ -25,6 +25,7 @@ sends. Each section links to the detailed page where there is one.
 | History | Energy per hour (24 h, RAM) and per month and year (10 years, flash), import and export |
 | Events | VSCP measurement events per configured OBIS item, alarm events on limits. See [VSCP events](vscp-events.md) |
 | Power sensing | Phase current rules that send VSCP events and write Modbus TCP registers or coils. See [Power sensing](power-sensing.md) |
+| Open box alert | A Hall sensor and a magnet in the lid: an alarm event when the box is opened. See [Open box alert](#open-box-alert) |
 | Transports | VSCP link protocol server and client, MQTT (with TLS), VSCP multicast, VSCP UDP, VSCP websockets ws1/ws2 |
 | Setup | WiFi provisioning over Bluetooth LE (or SoftAP), web interface with basic authentication |
 | Maintenance | Over-the-air firmware upgrade, backup/restore of settings, factory reset, live logs, node information |
@@ -122,13 +123,14 @@ Months start at local midnight in the time zone set by `DEFAULT_TIMEZONE`
 
 ## Events from the node
 
-Events come from three sources:
+Events come from four sources:
 
 | Source | Events | Details |
 | ------ | ------ | ------- |
 | P1 parser items | One measurement event per item every `event-interval` seconds (0 = every telegram). Power, current and voltage are averaged over the interval | [VSCP events](vscp-events.md) |
 | P1 parser alarms | CLASS1.ALARM Alarm / Alarm reset when a stored value passes a limit | [HAN P1 parser](p1-parser.md) |
 | Power sensing | Any class and type, on over and under transitions, and optionally repeated while over | [Power sensing](power-sensing.md) |
+| Open box alert | CLASS1.ALARM Alarm when the box opens, Alarm reset when it closes | [Open box alert](#open-box-alert) |
 
 All events carry the node's GUID (measurement and alarm events replace the
 last byte with the item's `guid-lsb`), normal priority, and the UTC date and
@@ -235,6 +237,52 @@ time. Each change can send a VSCP event (optionally repeated every few
 seconds while over) and write a holding register or coil on one Modbus TCP
 server. See [Power sensing](power-sensing.md).
 
+## Open box alert
+
+On board revision D, a linear Hall sensor (U3, SS49E) on GPIO3 senses a
+magnet in the lid (see [Hardware](hardware.md#open-box-alert-rev-d)). Turn
+the alert on under **Configuration → Open box alert**.
+
+The node reads the sensor five times a second and compares the reading with
+the sensor's **no-magnet level**. With the magnet close, the reading is far
+from that level and the box is **closed**. When the reading comes closer to
+the level than the **threshold**, the box is **open**. Which pole of the
+magnet faces the sensor doesn't matter. A change must last for 5 readings
+(1 second), and 20 mV of hysteresis around the threshold stops a borderline
+magnet from flickering.
+
+| Event | When | Data |
+| ----- | ---- | ---- |
+| CLASS1.ALARM (1), Alarm occurred (2) | The box opens, or is open when the node starts | Alarm byte, zone, subzone |
+| CLASS1.ALARM (1), Alarm reset (13) | The box closes after an Alarm | Alarm byte, zone, subzone |
+
+One Alarm reset follows each Alarm. A box that is closed when the node starts
+sends nothing.
+
+| Setting | Default | Meaning |
+| ------- | ------- | ------- |
+| Enable | Off | Read the sensor and send alarms |
+| Sensor GPIO | 3 (ESP32-C3), 34 (ESP32) | Must be an ADC1 pin: ADC2 doesn't work while WiFi is on |
+| No-magnet level | 1250 mV | The reading without a magnet. 1250 mV fits the SS49E at 5 V with the rev D divider |
+| Threshold | 100 mV | Open when the reading is closer than this to the no-magnet level (40–2000 mV) |
+| Alarm byte, zone, subzone | 100, 0, 0 | Data of the alarm events |
+
+**Setting it up**
+
+1. Turn on **Enable** and save. The page shows the reading and the state;
+   reload it to update.
+2. Open the box, or hold the magnet away, and press **Use the present
+   reading as no-magnet level**. This takes out the sensor's and the 5 V
+   supply's tolerances.
+3. Close the box. The page should show **closed**, and the reading should be
+   well over the threshold away from the no-magnet level (for example
+   300 mV away with a 100 mV threshold). If not, move the magnet closer or
+   lower the threshold.
+4. Open and close the box once and check that the Alarm and Alarm reset
+   arrive at your receiver.
+
+The **Node Information** page shows the box state while the alert is on.
+
 ## Web interface
 
 The web server runs on port 80 with basic authentication (default `vscp` /
@@ -309,6 +357,7 @@ The pins depend on the chip the firmware is built for:
 | Multicast | Off, `224.0.23.158:9598`, encryption on, heartbeat on |
 | UDP | Off, `255.255.255.255:33333`, encryption on |
 | Websockets | Off, port 8884, `vscp` / `secret` |
+| Open box alert | Off, GPIO3 (ESP32-C3), 1250 mV no-magnet level, 100 mV threshold, alarm byte 100 |
 | Encryption level (Module page) | AES-128, with the VSCP default key |
 | Time server | `pool.ntp.org` |
 | Time zone | `CET-1CEST,M3.5.0,M10.5.0/3` |

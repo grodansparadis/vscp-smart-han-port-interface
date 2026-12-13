@@ -1,0 +1,22 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build firmware",
+      "type": "shell",
+      "command": "export IDF_PATH=\"${config:idf.currentSetup}\" IDF_PYTHON_ENV_PATH=\"${env:HOME}/.espressif/tools/python/master/venv\" && source \"$IDF_PATH/export.sh\" && python3 \"$IDF_PATH/tools/idf.py\" -C \"${workspaceFolder}/firmware\" -j 4 build",
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "shell": {
+          "executable": "/bin/bash",
+          "args": ["-c"]
+        }
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$gcc"]
+    }
+  ]
+}

@@ -15,3 +15,7 @@ CONFIG_HTTPD_WS_SUPPORT=y
 # Required by main/tcpsrv.c: the TLS link server makes a self-signed certificate
 CONFIG_MBEDTLS_X509_CREATE_C=y
 CONFIG_MBEDTLS_X509_CRT_WRITE_C=y
+
+# Size optimization: the ESP32-C3 build does not fit the 1856K app partitions
+# with -Og (debug). -Os leaves about 8% free.
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y

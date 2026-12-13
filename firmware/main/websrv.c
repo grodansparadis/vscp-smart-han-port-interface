@@ -68,6 +68,8 @@
 #include "urldecode.h"
 
 #include "mqtt.h"
+#include <soc/soc_caps.h>
+#include "openbox.h"
 #include "tcpsrv_tls.h"
 #include "main.h"
 #include "vscp-ws1.h"
@@ -79,6 +81,7 @@
 #include "han.h"
 #include "linkclient.h"
 #include "powersense.h"
+#include "txfilter_store.h"
 #include "build/build_counter.h"
 
 #if !CONFIG_HTTPD_WS_SUPPORT
@@ -164,6 +167,7 @@ static esp_err_t do_p1_reset_post_handler(httpd_req_t *req);
 
 // Body of the power sensing page (main/web/psense-body.html, embedded by CMake)
 extern const char psense_body_html_start[] asm("_binary_psense_body_html_start");
+extern const char txfilter_body_html_start[] asm("_binary_txfilter_body_html_start");
 static esp_err_t psense_get_handler(httpd_req_t *req);
 static void web_log_hook_init(void);
 
@@ -743,6 +747,15 @@ info_get_handler(httpd_req_t *req)
   char setup_code[NODE_SETUP_CODE_LEN + 1];
   if (ESP_OK == node_setup_code(setup_code, sizeof(setup_code))) {
     sprintf(buf, "<tr><td class=\"name\">WiFi setup code:</td><td class=\"prop\">%s</td></tr>", setup_code);
+    httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  }
+
+  // Open box alert
+  if (g_persistent.obEnable) {
+    int ob_mv = -1;
+    sprintf(buf,
+            "<tr><td class=\"name\">Box:</td><td class=\"prop\">%s</td></tr>",
+            openbox_state_str(openbox_status(&ob_mv, NULL, 0)));
     httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
   }
 
@@ -2202,6 +2215,63 @@ static const httpd_uri_t psensetestpost = { .uri      = "/docfgpsensetest",
                                             .handler  = do_psense_test_post_handler,
                                             .user_ctx = NULL };
 
+static esp_err_t
+txfilter_page_get_handler(httpd_req_t *req)
+{
+  char *buf = calloc(CHUNK_BUFSIZE, 1);
+  if (!buf) {
+    return ESP_ERR_NO_MEM;
+  }
+  const esp_app_desc_t *app = esp_app_get_description();
+  sprintf(buf, WEBPAGE_START_TEMPLATE, g_persistent.nodeName, "Outgoing event filters");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, txfilter_body_html_start, HTTPD_RESP_USE_STRLEN);
+  sprintf(buf, WEBPAGE_CONFIG_END_TEMPLATE, web_ui_version(app), g_persistent.nodeName);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, NULL, 0);
+  free(buf);
+  return ESP_OK;
+}
+
+static esp_err_t
+txfilter_json_get_handler(httpd_req_t *req)
+{
+  char *json = NULL;
+  esp_err_t rv = txfilter_get_json(&json);
+  if (rv != ESP_OK) {
+    ESP_LOGE(TAG, "Failed to read outgoing filters: %s", esp_err_to_name(rv));
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to read outgoing filters");
+    return ESP_FAIL;
+  }
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  rv = httpd_resp_sendstr(req, json);
+  free(json);
+  return rv;
+}
+
+static esp_err_t
+txfilter_post_handler(httpd_req_t *req)
+{
+  if (!psense_authorized(req)) {
+    return ESP_OK;
+  }
+  const char *receive_error = NULL;
+  char *json = psense_recv_body(req, TXFILTER_JSON_MAX, &receive_error);
+  if (!json) {
+    return p1_send_result(req, receive_error);
+  }
+  char error[160];
+  esp_err_t rv = txfilter_save(json, error, sizeof(error));
+  free(json);
+  return p1_send_result(req, rv == ESP_OK ? NULL : error);
+}
+
+static const httpd_uri_t txfilterpost = { .uri = "/docfgtxfilters",
+                                          .method = HTTP_POST,
+                                          .handler = txfilter_post_handler,
+                                          .user_ctx = NULL };
+
 // static const httpd_uri_t mainpg = { .uri     = "/index.html",
 //                                    .method  = HTTP_GET,
 //                                    .handler = mainpg_get_handler,
@@ -2270,6 +2340,10 @@ config_get_handler(httpd_req_t *req)
           "<p><form id=but3 class=\"button\" action='cfglinkcli' method='get'><button>VSCP Link Client</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
+  sprintf(buf,
+          "<p><form id=but3 class=\"button\" action='cfgopenbox' method='get'><button>Open box alert</button></form></p>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
   sprintf(buf, "<p><form id=but3 class=\"button\" action='cfgmqtt' method='get'><button>MQTT</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
@@ -2283,6 +2357,10 @@ config_get_handler(httpd_req_t *req)
   sprintf(
     buf,
     "<p><form id=but3 class=\"button\" action='cfgwebsockets' method='get'><button>Websockets</button></form></p>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<p><form class=\"button\" action='cfgtxfilters' method='get'><button>Outgoing event filters</button></form></p>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf, "<p><form id=but3 class=\"button\" action='cfglog' method='get'><button>Logging</button></form></p>");
@@ -2413,8 +2491,25 @@ config_backup_get_handler(httpd_req_t *req)
 
   cJSON_AddNumberToObject(persistent, "enableWebsock", g_persistent.enableWebsock);
   cJSON_AddNumberToObject(persistent, "websockPort", g_persistent.websockPort);
+  cJSON_AddNumberToObject(persistent, "obEnable", g_persistent.obEnable);
+  cJSON_AddNumberToObject(persistent, "obGpio", g_persistent.obGpio);
+  cJSON_AddNumberToObject(persistent, "obNullMv", g_persistent.obNullMv);
+  cJSON_AddNumberToObject(persistent, "obThresholdMv", g_persistent.obThresholdMv);
+  cJSON_AddNumberToObject(persistent, "obAlarmByte", g_persistent.obAlarmByte);
+  cJSON_AddNumberToObject(persistent, "obZone", g_persistent.obZone);
+  cJSON_AddNumberToObject(persistent, "obSubzone", g_persistent.obSubzone);
   cJSON_AddStringToObject(persistent, "websockUser", g_persistent.websockUser);
   backup_add_encrypted_str_field(persistent, "websockPw", g_persistent.websockPw);
+
+  char *filters = NULL;
+  esp_err_t filter_rv = txfilter_get_json(&filters);
+  if ((filter_rv != ESP_OK) || !cJSON_AddStringToObject(persistent, "txFilters", filters)) {
+    free(filters);
+    cJSON_Delete(root);
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Unable to back up outgoing filters");
+    return ESP_FAIL;
+  }
+  free(filters);
 
   char *json = cJSON_Print(root);
   cJSON_Delete(root);
@@ -2638,6 +2733,13 @@ static esp_err_t save_persistent_to_nvs(void)
 
   rv |= nvs_set_u8(g_nvsHandle, "enableWebsock", g_persistent.enableWebsock);
   rv |= nvs_set_u16(g_nvsHandle, "websockPort", g_persistent.websockPort);
+  rv |= nvs_set_u8(g_nvsHandle, "obEnable", g_persistent.obEnable);
+  rv |= nvs_set_u8(g_nvsHandle, "obGpio", g_persistent.obGpio);
+  rv |= nvs_set_u16(g_nvsHandle, "obNullMv", g_persistent.obNullMv);
+  rv |= nvs_set_u16(g_nvsHandle, "obThreshMv", g_persistent.obThresholdMv);
+  rv |= nvs_set_u8(g_nvsHandle, "obAlarmByte", g_persistent.obAlarmByte);
+  rv |= nvs_set_u8(g_nvsHandle, "obZone", g_persistent.obZone);
+  rv |= nvs_set_u8(g_nvsHandle, "obSubzone", g_persistent.obSubzone);
   rv |= nvs_set_str(g_nvsHandle, "websockUser", g_persistent.websockUser);
   rv |= nvs_set_str(g_nvsHandle, "websockPw", g_persistent.websockPw);
 
@@ -2759,6 +2861,26 @@ do_config_restore_post_handler(httpd_req_t *req)
     persistent = root;
   }
 
+  const cJSON *filters = cJSON_GetObjectItemCaseSensitive(persistent, "txFilters");
+  if (filters) {
+    txfilter_config_t *candidate = malloc(sizeof(*candidate));
+    if (!candidate) {
+      cJSON_Delete(root);
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Out of memory");
+      return ESP_FAIL;
+    }
+    char error[160];
+    bool valid = cJSON_IsString(filters) && filters->valuestring &&
+                 strlen(filters->valuestring) <= TXFILTER_JSON_MAX &&
+                 txfilter_parse(filters->valuestring, candidate, error, sizeof(error));
+    free(candidate);
+    if (!valid) {
+      cJSON_Delete(root);
+      httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid outgoing filters in backup");
+      return ESP_FAIL;
+    }
+  }
+
   backup_json_get_str(persistent, "nodeName", g_persistent.nodeName, sizeof(g_persistent.nodeName));
   backup_json_get_u8(persistent, "nodeZone", &g_persistent.nodeZone);
   backup_json_get_u8(persistent, "nodeSubzone", &g_persistent.nodeSubzone);
@@ -2871,9 +2993,25 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_u8(persistent, "bUdpEncrypt", &g_persistent.bUdpEncrypt);
   backup_json_get_u8(persistent, "enableWebsock", &g_persistent.enableWebsock);
   backup_json_get_u16(persistent, "websockPort", &g_persistent.websockPort);
+  backup_json_get_u8(persistent, "obEnable", &g_persistent.obEnable);
+  backup_json_get_u8(persistent, "obGpio", &g_persistent.obGpio);
+  backup_json_get_u16(persistent, "obNullMv", &g_persistent.obNullMv);
+  backup_json_get_u16(persistent, "obThresholdMv", &g_persistent.obThresholdMv);
+  backup_json_get_u8(persistent, "obAlarmByte", &g_persistent.obAlarmByte);
+  backup_json_get_u8(persistent, "obZone", &g_persistent.obZone);
+  backup_json_get_u8(persistent, "obSubzone", &g_persistent.obSubzone);
   backup_json_get_str(persistent, "websockUser", g_persistent.websockUser, sizeof(g_persistent.websockUser));
   backup_json_get_secret_str(persistent, "websockPw", g_persistent.websockPw, sizeof(g_persistent.websockPw));
 
+  if (filters) {
+    char error[160];
+    if (ESP_OK != txfilter_save(filters->valuestring, error, sizeof(error))) {
+      ESP_LOGE(TAG, "Failed to restore outgoing filters: %s", error);
+      cJSON_Delete(root);
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to restore outgoing filters");
+      return ESP_FAIL;
+    }
+  }
   cJSON_Delete(root);
 
   esp_err_t rv = save_persistent_to_nvs();
@@ -4026,6 +4164,198 @@ do_config_vscplink_get_handler(httpd_req_t *req)
     "/><style>" WEBPAGE_STYLE_CSS "</style></head><body><h2 class=\"name\">saving module data...</h2></body></html>";
   httpd_resp_send(req, resp_str, HTTPD_RESP_USE_STRLEN);
 
+  return ESP_OK;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// config_openbox_get_handler
+//
+// Open box alert: Hall sensor settings and the present reading.
+//
+
+static esp_err_t
+config_openbox_get_handler(httpd_req_t *req)
+{
+  char *buf = (char *) calloc(CHUNK_BUFSIZE, 1);
+  if (NULL == buf) {
+    return ESP_ERR_NO_MEM;
+  }
+  const esp_app_desc_t *appDescr = esp_app_get_description();
+
+  sprintf(buf, WEBPAGE_START_TEMPLATE, g_persistent.nodeName, "Open box alert");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  // Present state
+  int mv = -1;
+  char err[64];
+  openbox_state_t st = openbox_status(&mv, err, sizeof(err));
+  if (!g_persistent.obEnable) {
+    sprintf(buf, "<p>Box: <b>not watched</b> (alert off)</p>");
+  }
+  else if (err[0]) {
+    sprintf(buf, "<p>Box: <b>unknown</b>. Problem: %s</p>", err);
+  }
+  else if (mv < 0) {
+    sprintf(buf, "<p>Box: <b>unknown</b> (no reading yet)</p>");
+  }
+  else {
+    sprintf(buf,
+            "<p>Box: <b>%s</b>. Sensor reading %d mV, %d mV from the no-magnet level. "
+            "Reload the page to update.</p>",
+            openbox_state_str(st),
+            mv,
+            abs(mv - (int) g_persistent.obNullMv));
+  }
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf, "<div><form id=but3 class=\"button\" action='/docfgopenbox' method='get'><fieldset>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"enable\" value=\"true\" %s><label for=\"lr\"> Enable: send an Alarm when "
+          "the box is opened and an Alarm reset when it is closed</label><br>",
+          g_persistent.obEnable ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<br>Sensor GPIO (an ADC1 pin; board rev D: 3):<input type=\"number\" name=\"gpio\" min=\"0\" max=\"%d\" "
+          "value=\"%d\">",
+          SOC_GPIO_PIN_COUNT - 1,
+          g_persistent.obGpio);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "No-magnet level, mV:<input type=\"number\" name=\"null\" min=\"0\" max=\"3300\" value=\"%u\">"
+          "Threshold, mV (the box counts as open when the reading is closer than this to the no-magnet "
+          "level):<input type=\"number\" name=\"thr\" min=\"40\" max=\"2000\" value=\"%u\">",
+          g_persistent.obNullMv,
+          g_persistent.obThresholdMv);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "Alarm byte:<input type=\"number\" name=\"abyte\" min=\"0\" max=\"255\" value=\"%u\">"
+          "Zone:<input type=\"number\" name=\"zone\" min=\"0\" max=\"255\" value=\"%u\">"
+          "Subzone:<input type=\"number\" name=\"subzone\" min=\"0\" max=\"255\" value=\"%u\">",
+          g_persistent.obAlarmByte,
+          g_persistent.obZone,
+          g_persistent.obSubzone);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf, "<button class=\"bgrn bgrn:hover\">Save</button></fieldset></form></div>");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  // Learn the no-magnet level
+  if (g_persistent.obEnable && (mv >= 0)) {
+    sprintf(buf,
+            "<div><p>To set the no-magnet level, open the box (or take the magnet away) and press:</p>"
+            "<form class=\"button\" action='/docfgopenbox' method='get'><input type=\"hidden\" name=\"learn\" "
+            "value=\"1\"><button class=\"byell\">Use the present reading (%d mV) as no-magnet level</button>"
+            "</form></div>",
+            mv);
+    httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  }
+
+  sprintf(buf, WEBPAGE_CONFIG_END_TEMPLATE, web_ui_version(appDescr), g_persistent.nodeName);
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, NULL, 0);
+
+  free(buf);
+  return ESP_OK;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// do_config_openbox_get_handler
+//
+
+// Number from the query, kept within min..max. Returns false if missing.
+static bool
+query_int(const char *query, const char *key, int min, int max, int *out)
+{
+  char val[16];
+  if (ESP_OK != httpd_query_key_value(query, key, val, sizeof(val))) {
+    return false;
+  }
+  char *end = NULL;
+  long v    = strtol(val, &end, 10);
+  if ((end == val) || (v < min) || (v > max)) {
+    return false;
+  }
+  *out = (int) v;
+  return true;
+}
+
+static esp_err_t
+do_config_openbox_get_handler(httpd_req_t *req)
+{
+  char msg[96] = "saving open box settings...";
+  size_t len   = httpd_req_get_url_query_len(req) + 1;
+
+  if (len > 1) {
+    char *q = (char *) malloc(len);
+    if (NULL == q) {
+      return ESP_ERR_NO_MEM;
+    }
+    if (ESP_OK == httpd_req_get_url_query_str(req, q, len)) {
+      char val[16];
+      int v;
+      if (ESP_OK == httpd_query_key_value(q, "learn", val, sizeof(val))) {
+        int mv = -1;
+        openbox_status(&mv, NULL, 0);
+        if (mv >= 0) {
+          g_persistent.obNullMv = (uint16_t) mv;
+          nvs_set_u16(g_nvsHandle, "obNullMv", g_persistent.obNullMv);
+          snprintf(msg, sizeof(msg), "no-magnet level set to %d mV", mv);
+        }
+        else {
+          snprintf(msg, sizeof(msg), "no reading: level not changed");
+        }
+      }
+      else {
+        g_persistent.obEnable =
+          (ESP_OK == httpd_query_key_value(q, "enable", val, sizeof(val))) && (NULL != strstr(val, "true"));
+        if (query_int(q, "gpio", 0, SOC_GPIO_PIN_COUNT - 1, &v)) {
+          g_persistent.obGpio = (uint8_t) v;
+        }
+        if (query_int(q, "null", 0, 3300, &v)) {
+          g_persistent.obNullMv = (uint16_t) v;
+        }
+        if (query_int(q, "thr", 40, 2000, &v)) {
+          g_persistent.obThresholdMv = (uint16_t) v;
+        }
+        if (query_int(q, "abyte", 0, 255, &v)) {
+          g_persistent.obAlarmByte = (uint8_t) v;
+        }
+        if (query_int(q, "zone", 0, 255, &v)) {
+          g_persistent.obZone = (uint8_t) v;
+        }
+        if (query_int(q, "subzone", 0, 255, &v)) {
+          g_persistent.obSubzone = (uint8_t) v;
+        }
+        esp_err_t rv = nvs_set_u8(g_nvsHandle, "obEnable", g_persistent.obEnable);
+        rv |= nvs_set_u8(g_nvsHandle, "obGpio", g_persistent.obGpio);
+        rv |= nvs_set_u16(g_nvsHandle, "obNullMv", g_persistent.obNullMv);
+        rv |= nvs_set_u16(g_nvsHandle, "obThreshMv", g_persistent.obThresholdMv);
+        rv |= nvs_set_u8(g_nvsHandle, "obAlarmByte", g_persistent.obAlarmByte);
+        rv |= nvs_set_u8(g_nvsHandle, "obZone", g_persistent.obZone);
+        rv |= nvs_set_u8(g_nvsHandle, "obSubzone", g_persistent.obSubzone);
+        if (ESP_OK != rv) {
+          ESP_LOGE(TAG, "Failed to save open box settings");
+        }
+      }
+      if (ESP_OK != nvs_commit(g_nvsHandle)) {
+        ESP_LOGE(TAG, "Failed to commit open box settings");
+      }
+    }
+    free(q);
+  }
+
+  char resp[sizeof(WEBPAGE_STYLE_CSS) + 320];
+  snprintf(resp,
+           sizeof(resp),
+           "<html><head><meta charset='utf-8'><meta http-equiv=\"refresh\" content=\"2;url=cfgopenbox\" "
+           "/><style>" WEBPAGE_STYLE_CSS "</style></head><body><h2 class=\"name\">%s</h2></body></html>",
+           msg);
+  httpd_resp_send(req, resp, HTTPD_RESP_USE_STRLEN);
   return ESP_OK;
 }
 
@@ -6092,6 +6422,9 @@ default_get_handler(httpd_req_t *req)
       httpd_resp_set_hdr(req, "Connection", "keep-alive");
       httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"Alpha\"");
       httpd_resp_send(req, NULL, 0);
+      free(auth_credentials);
+      free(buf);
+      return ESP_OK;
     }
     else {
       ESP_LOGD(TAG, "------> Authenticated!");
@@ -6154,6 +6487,13 @@ default_get_handler(httpd_req_t *req)
   if (0 == strncmp(req->uri, "/config", 7)) {
     ESP_LOGV(TAG, "--------- config ---------\n");
     return config_get_handler(req);
+  }
+
+  if (0 == strcmp(req->uri, "/cfgtxfilters")) {
+    return txfilter_page_get_handler(req);
+  }
+  if (0 == strcmp(req->uri, "/txfilters.json")) {
+    return txfilter_json_get_handler(req);
   }
 
   if (0 == strncmp(req->uri, "/linkclistatus.json", 19)) {
@@ -6275,6 +6615,14 @@ default_get_handler(httpd_req_t *req)
   if (0 == strncmp(req->uri, "/docfgvscplink", 13)) {
     ESP_LOGV(TAG, "--------- docfgvscplink ---------\n");
     return do_config_vscplink_get_handler(req);
+  }
+
+  if (0 == strncmp(req->uri, "/cfgopenbox", 11)) {
+    return config_openbox_get_handler(req);
+  }
+
+  if (0 == strncmp(req->uri, "/docfgopenbox", 13)) {
+    return do_config_openbox_get_handler(req);
   }
 
   if (0 == strncmp(req->uri, "/cfgmqtt", 8)) {
@@ -6536,6 +6884,7 @@ start_webserver(void)
     httpd_register_uri_handler(srv, &p1resetpost);
     httpd_register_uri_handler(srv, &psensepost);
     httpd_register_uri_handler(srv, &psensetestpost);
+    httpd_register_uri_handler(srv, &txfilterpost);
 
     // httpd_register_uri_handler(srv, &config);
     //  httpd_register_uri_handler(srv, &cfgModule);

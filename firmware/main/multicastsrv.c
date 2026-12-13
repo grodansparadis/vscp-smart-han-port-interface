@@ -47,6 +47,7 @@
 #define VSCP_FWHLP_UDP_FRAME_SUPPORT // For UDP frame support
 
 #include "main.h"
+#include "txfilter_store.h"
 
 #include <vscp-crc.h>
 
@@ -232,6 +233,11 @@ multicast_send_heartbeat(int sock)
   pev->pdata[1]   = g_persistent.nodeZone;    // Zone
   pev->pdata[2]   = g_persistent.nodeSubzone; // Subzone
 
+  if (!txfilter_allow(TXFILTER_MULTICAST, pev)) {
+    vscp_fwhlp_deleteEvent(&pev);
+    return VSCP_ERROR_SUCCESS;
+  }
+
   len   = vscp_fwhlp_getFrameSizeFromEvent(pev);
   frame = calloc(1, len);
   if (NULL == frame) {
@@ -368,6 +374,11 @@ multicast_tx_task(void *pvParameters)
     // Get next event to send. We own it from now on.
     vscp_event_t *pev = NULL;
     if (pdPASS != xQueueReceive(tr_multicast.event_queue, (void *) &pev, 500)) {
+      continue;
+    }
+
+    if (!txfilter_allow(TXFILTER_MULTICAST, pev)) {
+      vscp_fwhlp_deleteEvent(&pev);
       continue;
     }
 

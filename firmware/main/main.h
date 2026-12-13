@@ -258,6 +258,19 @@ typedef struct {
 #define DEFAULT_WEBSOCKETS_USER     "vscp"
 #define DEFAULT_WEBSOCKETS_PASSWORD "secret"
 
+// Open box alert (Hall sensor, see openbox.h)
+#define DEFAULT_OB_ENABLE false
+#if CONFIG_IDF_TARGET_ESP32C3
+#define DEFAULT_OB_GPIO 3 // Board rev D: U3 on GPIO3 (ADC1_CH3)
+#else
+#define DEFAULT_OB_GPIO 34 // ESP32 development board: an input-only ADC1 pin
+#endif
+#define DEFAULT_OB_NULL_MV      1250 // SS49E at 5 V, halved by R13/R14
+#define DEFAULT_OB_THRESHOLD_MV 100  // Open when closer than this to the no-magnet level
+#define DEFAULT_OB_ALARM_BYTE   100
+#define DEFAULT_OB_ZONE         0
+#define DEFAULT_OB_SUBZONE      0
+
 #define DEFAULT_WIFI_STATIC_ENABLE  0
 #define DEFAULT_WIFI_STATIC_IP      ""
 #define DEFAULT_WIFI_STATIC_NETMASK ""
@@ -360,6 +373,15 @@ typedef struct {
   uint16_t websockPort;  // Websocket server protocol port
   char websockUser[32];  // Websocket server protocol user
   char websockPw[32];    // Websocket server protocol password
+
+  // Open box alert (openbox.c)
+  uint8_t obEnable;       // Read the Hall sensor and send alarms
+  uint8_t obGpio;         // ADC1 pin the sensor is on
+  uint16_t obNullMv;      // Sensor's no-magnet level, mV at the ADC
+  uint16_t obThresholdMv; // Open when the reading is closer than this to obNullMv
+  uint8_t obAlarmByte;    // Alarm event data byte 0
+  uint8_t obZone;         // Alarm event zone
+  uint8_t obSubzone;      // Alarm event subzone
 
 } node_persistent_config_t;
 

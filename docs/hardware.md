@@ -30,6 +30,8 @@ for full detail.*
 | Top middle | ESP32-C3-WROOM-02 module U1 with decoupling C3, C4 and optional C6 |
 | Left | Reset (J2, R2, C1) and the two-colour LED (J3, R4, R5) |
 | Right | USB debug connector J4 (R6, R7), strapping pull-ups R8–R10 and the Boot jumper J5 |
+| Top right (rev D) | Open box Hall sensor U3 (R13, R14, C7, C8) and the two-colour LED D1 |
+| Middle right (rev D) | Repeater output Q2, R11, R12, J6, JP1 |
 
 ## Changes in revision C
 
@@ -178,7 +180,8 @@ Each start bit turns Q2 off and the line goes high. So the firmware setting
 **Why GPIO10 and not GPIO21.** GPIO21 is free on rev C but it is the
 ESP32-C3's UART0 TX: the boot ROM prints its boot log there after every
 reset, and the second device would receive that as meter data. GPIO10 has no
-boot, strapping or JTAG function. GPIO3 is a second choice.
+boot, strapping or JTAG function. (GPIO3, the other candidate, is now used
+by the [open box sensor](#open-box-alert-rev-d).)
 
 **Data request (pin 2).** Left unconnected: this board's meter port always
 sends (REQ is tied high on J1), so the second device's request makes no
@@ -187,6 +190,73 @@ difference. Route it to a test pad if you want the option of reading it later.
 **Layout.** Place Q2, R11 and R12 close to J6. The output carries the same
 115200 baud signal as the input, so no special routing is needed. Keep the
 data line away from the module's antenna end like the other connectors.
+
+## Open box alert (rev D)
+
+A magnet in the lid and a Hall sensor on the board tell when the box is
+opened. Like the repeater stage, it is drawn in the KiCad schematic but not
+yet on the PCB.
+
+```
+          +5V
+           |
+     +-----+
+     |     |1 Vcc
+   [C8]  +-+--------+ 3 Vout       R13 10 kΩ           HALL
+  100 nF | U3 SS49E |-------------[R13]------+----+---------- U1 GPIO3 (ADC1_CH3)
+     |   +-+--------+                        |    |
+    GND    |2 GND                          [R14] [C7]
+          GND                         10 kΩ  |    | 100 nF
+                                            GND  GND
+```
+
+| Ref | Part | Function |
+| --- | ---- | -------- |
+| U3 | SS49E (SS49EUA), TO-92, linear Hall sensor | Gives a voltage that follows the magnetic field: half the supply with no magnet, higher or lower near a magnet depending on which pole faces it |
+| R13, R14 | 10 kΩ, 0805 | Halve the sensor output so it stays inside the ESP32-C3 ADC range (about 0–2.5 V) |
+| C7 | 100 nF, 0805 | Filters noise at the ADC input |
+| C8 | 100 nF, 0805 | Decouples the sensor supply, close to U3 |
+
+**Why +5 V.** Datasheet copies of the SS49E differ: older ones give a 4.5–6 V
+supply, others 2.7–6.5 V. Running it from the meter's +5 V works in both
+cases. The output then swings about 0.9–4.2 V around 2.5 V; after R13/R14 the
+ADC sees about **1.25 V with no magnet**, and roughly 0.45–2.1 V at full
+field. The sensor is ratiometric, so if the meter's 5 V moves by 5 %, the
+no-magnet level moves by about 60 mV. A detection threshold should be well
+above that.
+
+**How the alert works.** With the lid closed, the magnet sits close to U3
+and pushes the voltage well away from 1.25 V: at the sensor's typical
+1.4 mV/gauss, 300 gauss gives about 0.2 V at the ADC. When the lid opens, the
+voltage falls back towards 1.25 V. Firmware compares how far the reading is
+from the no-magnet level, so it doesn't matter which pole of the magnet faces
+the sensor.
+
+**Mounting.** Put U3 near the board edge under the lid, with its flat face
+towards the magnet. A small neodymium magnet (for example 10 × 3 mm) glued in
+the lid 5–10 mm above the sensor is plenty. Test with the lid closed and open
+before fixing the magnet.
+
+The firmware reads the sensor and sends the alarms: see
+[Open box alert](device-functionality.md#open-box-alert) for the settings.
+
+## Two-colour LED on the board (rev D)
+
+D1 is a 5 mm red/green LED with a common cathode, fitted on the board in
+parallel with J3. Fit **either D1 or an external LED on J3**, not both: two
+LEDs on the same 470 Ω resistors share the current and both get dim.
+
+| D1 pin | Connects to | Drives |
+| ------ | ----------- | ------ |
+| 1 A1 (red) | R4, net `LEDA_R` | GPIO0, the WiFi LED |
+| 2 K (common cathode) | GND | |
+| 3 A2 (green) | R5, net `LEDB_G` | GPIO1, the status LED |
+
+With R4/R5 at 470 Ω and a standard red/green LED (about 2 V forward voltage),
+each colour gets about 2.5–3 mA. That is enough indoors. If both colours are
+lit, the LED looks yellow. Check the LED's datasheet for the pin order:
+common-cathode two-colour LEDs usually have the cathode in the middle, but
+which side is red varies.
 
 ## Opening the design in KiCad
 

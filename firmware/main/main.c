@@ -98,8 +98,10 @@
 #include "han.h"
 #include "powersense.h"
 #include "linkclient.h"
+#include "txfilter_store.h"
 #include "mqtt.h"
 
+#include "openbox.h"
 #include "main.h"
 
 #include "vscp-compiler.h"
@@ -202,6 +204,13 @@ node_persistent_config_t g_persistent = {
 
   // Websocket server protocol
   .enableWebsock = DEFAULT_WEBSOCKETS_ENABLE,
+  .obEnable      = DEFAULT_OB_ENABLE,
+  .obGpio        = DEFAULT_OB_GPIO,
+  .obNullMv      = DEFAULT_OB_NULL_MV,
+  .obThresholdMv = DEFAULT_OB_THRESHOLD_MV,
+  .obAlarmByte   = DEFAULT_OB_ALARM_BYTE,
+  .obZone        = DEFAULT_OB_ZONE,
+  .obSubzone     = DEFAULT_OB_SUBZONE,
   .websockPort   = DEFAULT_WEBSOCKETS_PORT,
   .websockUser   = DEFAULT_WEBSOCKETS_USER,
   .websockPw     = DEFAULT_WEBSOCKETS_PASSWORD,
@@ -284,11 +293,11 @@ dispatch_event_to_transports(const vscp_event_t *pev)
     transport_queue_event(&tr_mqtt, pev, "MQTT");
   }
 
-  if (g_persistent.enableMulticast) {
+  if (g_persistent.enableMulticast && txfilter_allow(TXFILTER_MULTICAST, pev)) {
     transport_queue_event(&tr_multicast, pev, "Multicast");
   }
 
-  if (g_persistent.enableUdpTx) {
+  if (g_persistent.enableUdpTx && txfilter_allow(TXFILTER_UDP, pev)) {
     transport_queue_event(&tr_udp, pev, "UDP");
   }
 
@@ -1186,6 +1195,23 @@ initPersistentStorage(void)
   NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "websockUser", g_persistent.websockUser, DEFAULT_WEBSOCKETS_USER, TAG);
   NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "websockPw", g_persistent.websockPw, DEFAULT_WEBSOCKETS_PASSWORD, TAG);
 
+  // * * * Open box alert * * *
+  NVS_GET_OR_SET_DEFAULT(u8, nvs_get_u8, nvs_set_u8, g_nvsHandle, "obEnable", g_persistent.obEnable, DEFAULT_OB_ENABLE, TAG, "%d");
+  NVS_GET_OR_SET_DEFAULT(u8, nvs_get_u8, nvs_set_u8, g_nvsHandle, "obGpio", g_persistent.obGpio, DEFAULT_OB_GPIO, TAG, "%d");
+  NVS_GET_OR_SET_DEFAULT(u16, nvs_get_u16, nvs_set_u16, g_nvsHandle, "obNullMv", g_persistent.obNullMv, DEFAULT_OB_NULL_MV, TAG, "%d");
+  NVS_GET_OR_SET_DEFAULT(u16,
+                         nvs_get_u16,
+                         nvs_set_u16,
+                         g_nvsHandle,
+                         "obThreshMv",
+                         g_persistent.obThresholdMv,
+                         DEFAULT_OB_THRESHOLD_MV,
+                         TAG,
+                         "%d");
+  NVS_GET_OR_SET_DEFAULT(u8, nvs_get_u8, nvs_set_u8, g_nvsHandle, "obAlarmByte", g_persistent.obAlarmByte, DEFAULT_OB_ALARM_BYTE, TAG, "%d");
+  NVS_GET_OR_SET_DEFAULT(u8, nvs_get_u8, nvs_set_u8, g_nvsHandle, "obZone", g_persistent.obZone, DEFAULT_OB_ZONE, TAG, "%d");
+  NVS_GET_OR_SET_DEFAULT(u8, nvs_get_u8, nvs_set_u8, g_nvsHandle, "obSubzone", g_persistent.obSubzone, DEFAULT_OB_SUBZONE, TAG, "%d");
+
   // * * * One-time switch to encrypted UDP and multicast * * *
   //
   // Older firmware stored encryption off for UDP and multicast, and
@@ -2040,6 +2066,7 @@ app_main(void)
 
   // Load all persistent configuration from NVS and increment boot counter
   initPersistentStorage();
+  ESP_ERROR_CHECK(txfilter_init());
 
   // ============================================================================
   //                      Network Stack Initialization
@@ -2348,6 +2375,11 @@ app_main(void)
   // Power sensing: phase current limits -> VSCP events / Modbus TCP writes
   if (ESP_OK != psense_start()) {
     ESP_LOGE(TAG, "Failed to start power sensing");
+  }
+
+  // Open box alert: Hall sensor -> Alarm / Alarm reset (idle until enabled)
+  if (ESP_OK != openbox_start()) {
+    ESP_LOGE(TAG, "Failed to start the open box alert");
   }
 
   // VSCP link protocol client (idle until enabled in the configuration)

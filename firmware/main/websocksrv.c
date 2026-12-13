@@ -66,6 +66,7 @@
 
 #include "urldecode.h"
 #include "main.h"
+#include "txfilter_store.h"
 
 #include "vscp-ws-common.h"
 #include "vscp-ws1.h"
@@ -313,7 +314,7 @@ send_event(void *arg)
 
   // ws2: only authenticated clients with an open channel get events that pass their filter
   if (VSCP_WS2_PROTOCOL == pctx->protocol) {
-    if (!vscp_ws2_should_send_event(pctx, &resp_arg->ex)) {
+    if (!txfilter_allow_ex(TXFILTER_WS2, &resp_arg->ex) || !vscp_ws2_should_send_event(pctx, &resp_arg->ex)) {
       free(resp_arg);
       return;
     }
@@ -345,7 +346,8 @@ send_event(void *arg)
   }
 
   // ws1: only authenticated clients with an open channel get events that pass their filter
-  if (!pctx->bAuthenticated || !pctx->bOpen || !vscp_fwhlp_doLevel2FilterEx(&resp_arg->ex, &pctx->filter)) {
+  if (!pctx->bAuthenticated || !pctx->bOpen || !txfilter_allow_ex(TXFILTER_WS1, &resp_arg->ex) ||
+      !vscp_fwhlp_doLevel2FilterEx(&resp_arg->ex, &pctx->filter)) {
     free(resp_arg);
     return;
   }

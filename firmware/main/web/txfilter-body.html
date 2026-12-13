@@ -1,0 +1,117 @@
+<style>
+.tf-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tf-fields label{font-size:.85rem}
+.tf-fields input{width:100%;box-sizing:border-box}
+.tf-rule{padding:10px;margin:10px 0;border:1px solid #567;border-radius:8px}
+#tf-message{min-height:1.5em}
+</style>
+<p>Outgoing allowlists. An empty list allows every event; otherwise any matching
+rule allows the event. Mask bits set to 1 must match. WS1 and WS2 clients must
+also pass their own filters. The multicast list also applies to heartbeats.</p>
+<p>GUIDs are 16 hexadecimal bytes separated by colons. Numeric values are decimal:
+priority 0–7, class and type 0–65535.</p>
+<div id="tf-lists"></div>
+<button id="tf-save" disabled>Save filters</button>
+<p id="tf-message" role="status"></p>
+<script>
+(() => {
+  const names = ['udp', 'multicast', 'ws1', 'ws2'];
+  const zero = '00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00';
+  const lists = document.getElementById('tf-lists');
+  const message = document.getElementById('tf-message');
+  const save = document.getElementById('tf-save');
+  let config;
+
+  function render() {
+    lists.replaceChildren();
+    names.forEach(name => {
+      const section = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      legend.textContent = name.toUpperCase();
+      section.appendChild(legend);
+      config[name].forEach((rule, index) => {
+        const row = document.createElement('div');
+        row.className = 'tf-rule';
+        const fields = document.createElement('div');
+        fields.className = 'tf-fields';
+        ['filter', 'mask'].forEach(kind => {
+          ['Priority', 'Class', 'Type', 'GUID'].forEach((label, field) => {
+            const wrapper = document.createElement('label');
+            wrapper.textContent = kind + ' ' + label;
+            const input = document.createElement('input');
+            input.type = field === 3 ? 'text' : 'number';
+            if (field !== 3) {
+              input.min = '0';
+              input.max = field === 0 ? '7' : '65535';
+              input.step = '1';
+            }
+            input.value = rule[kind][field];
+            input.addEventListener('input', () => { rule[kind][field] = input.value; });
+            wrapper.appendChild(input);
+            fields.appendChild(wrapper);
+          });
+        });
+        row.appendChild(fields);
+        const remove = document.createElement('button');
+        remove.textContent = 'Remove rule';
+        remove.onclick = () => { config[name].splice(index, 1); render(); };
+        row.appendChild(remove);
+        section.appendChild(row);
+      });
+      const add = document.createElement('button');
+      add.textContent = 'Add rule';
+      add.disabled = config[name].length >= 8;
+      add.onclick = () => {
+        config[name].push({filter: [0, 0, 0, zero], mask: [0, 65535, 65535, zero]});
+        render();
+      };
+      section.appendChild(add);
+      lists.appendChild(section);
+    });
+  }
+
+  async function load() {
+    try {
+      const response = await fetch('/txfilters.json', {cache: 'no-store'});
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      config = await response.json();
+      render();
+      save.disabled = false;
+    } catch (error) {
+      message.textContent = 'Could not load filters: ' + error.message;
+    }
+  }
+  save.onclick = async () => {
+    try {
+      const copy = JSON.parse(JSON.stringify(config));
+      names.forEach(name => copy[name].forEach(rule => {
+        ['filter', 'mask'].forEach(kind => {
+          for (let i = 0; i < 3; i++) {
+            const value = String(rule[kind][i]);
+            if (!/^\d+$/.test(value) || Number(value) > (i === 0 ? 7 : 65535)) {
+              throw new Error(name.toUpperCase() + ': invalid ' + kind + ' number');
+            }
+            rule[kind][i] = Number(value);
+          }
+        });
+      }));
+      save.disabled = true;
+      lists.querySelectorAll('fieldset').forEach(section => { section.disabled = true; });
+      const response = await fetch('/docfgtxfilters', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(copy)
+      });
+      const result = await response.json();
+      if (!response.ok || !result.ok) throw new Error(result.error || 'HTTP ' + response.status);
+      config = copy;
+      render();
+      message.textContent = 'Filters saved and applied.';
+    } catch (error) {
+      message.textContent = 'Could not save filters: ' + error.message;
+    } finally {
+      save.disabled = false;
+      lists.querySelectorAll('fieldset').forEach(section => { section.disabled = false; });
+    }
+  };
+  load();
+})();
+</script>

@@ -102,7 +102,7 @@ dependencies:
   idf:
     source:
       type: idf
-    version: 6.2.0
+    version: 6.1.1
 direct_dependencies:
 - espressif/button
 - espressif/cjson
@@ -111,5 +111,5 @@ direct_dependencies:
 - espressif/network_provisioning
 - espressif/qrcode
 manifest_hash: b123574eca108665aeea507c4ad986c0fe90daa7099cbf134f7b8f80fca98144
-target: esp32
+target: esp32c3
 version: 3.0.0

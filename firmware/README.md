@@ -25,6 +25,10 @@ idf.py -p PORT flash monitor
 
 See the Getting Started Guide for full steps to configure and use ESP-IDF to build projects.
 
+After ESP-IDF has configured the project and downloaded its dependencies, run
+the outgoing event filter host tests with `sh tests/run-txfilter-test.sh`.
+The tests require a C compiler and Node.js; they do not require a device.
+
 
 # Wi-Fi Provisioning Manager Example
 

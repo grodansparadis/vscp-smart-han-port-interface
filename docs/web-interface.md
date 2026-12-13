@@ -28,12 +28,36 @@ browser. The default user name is `vscp` and the default password `secret`.
 | MQTT | Broker, topics, format, TLS |
 | Multicast | VSCP multicast (port 9598), heartbeat |
 | UDP | VSCP UDP (port 33333) |
+| Outgoing event filters | Separate allowlists for UDP, multicast, WS1 and WS2 |
 | Websockets | VSCP websocket ws1/ws2 |
+| Open box alert | Hall sensor GPIO, no-magnet level and threshold, alarm byte, zone and subzone. Shows the present reading and box state, and can learn the no-magnet level. See [Open box alert](device-functionality.md#open-box-alert) |
 | Logging | Log level and where logs are sent |
 | Backup / Restore | Save or load all settings as a JSON file |
 | Set factory defaults | Erase all settings |
 
 Saving Module settings updates persistent storage without restarting WiFi or
 disconnecting the browser.
+
+## Outgoing event filters
+
+The **Outgoing event filters** page configures independent allowlists for UDP,
+multicast, WS1 and WS2. Each list can contain up to eight rules. An empty list
+allows every event; otherwise, an event is sent only if it matches at least one
+rule. Rules are applied to outgoing events only, before serialization or
+encryption. Existing WS1 and WS2 per-client filters still apply separately:
+an event must pass both the interface allowlist and the client's filter.
+
+Each rule has a filter and mask for priority (0–7), class, type (0–65535), and
+GUID (16 hexadecimal bytes). A mask bit of 1 requires the corresponding event
+bit to equal the filter bit; 0 ignores that bit. For example, to allow class 10,
+type 6 regardless of priority or GUID, set the class and type filters to 10 and
+6, their masks to 65535, and all other masks to zero. Add another rule to allow
+another class/type. A rule with all masks zero matches everything.
+
+Multicast heartbeat events are filtered too. Their current sender constructs
+them with an all-zero GUID and priority 0. Changes take effect when saved and
+survive restart; they are included in configuration backups and cleared by a
+factory reset. Restoring an older backup without filters leaves the current
+filters unchanged.
 
 [filename](./bottom-copyright.md ':include')

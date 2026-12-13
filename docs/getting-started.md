@@ -27,6 +27,24 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 Press `Ctrl-]` to leave the monitor.
 
+### Building with VS Code
+
+If you build with the
+[ESP-IDF VS Code extension](https://marketplace.visualstudio.com/items?itemName=espressif.esp-idf-extension)
+and open the multi-root workspace file
+(`vscp-smart-han-port-interface.code-workspace`), note that the extension
+targets the *first* workspace folder by default. That is the repository
+root, which has no `CMakeLists.txt`, so the build fails with:
+
+```
+CMake Error: The source directory ".../vscp-smart-han-port-interface" does not appear to contain CMakeLists.txt.
+```
+
+Run **ESP-IDF: Pick a Workspace Folder** from the Command Palette
+(`Ctrl+Shift+P`) and select **firmware** before building. The selection is
+per-window, so repeat it if the build targets the repository root again in
+a new window.
+
 ## Connect to WiFi
 
 On first start the node has no WiFi credentials and starts provisioning

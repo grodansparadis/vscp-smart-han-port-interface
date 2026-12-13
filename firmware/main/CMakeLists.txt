@@ -8,6 +8,7 @@ idf_component_register(SRCS "vscp-ws2.c" "main.c"
                             "urldecode.c"
                             "tcpsrv.c" 
                             "tcpsrv_tls.c"
+                            "openbox.c"
                             "multicastsrv.c"
                             "udpsrv.c"
                             "callbacks-link.c"
@@ -23,6 +24,8 @@ idf_component_register(SRCS "vscp-ws2.c" "main.c"
                             "han.c"
                             "powersense.c"
                             "linkclient.c"
+                            "txfilter.c"
+                            "txfilter_store.c"
                             "${VSCP_FIRMWARE_DIR}/src/vscp-link-protocol.c"
                             "${VSCP_FIRMWARE_DIR}/src/vscp-firmware-helper.c"
                             "${VSCP_FIRMWARE_DIR}/src/vscp-crc.c"
@@ -32,9 +35,11 @@ idf_component_register(SRCS "vscp-ws2.c" "main.c"
                                    "web/p1-default.json"
                                    "web/p1-body.html"
                                    "web/psense-body.html"
+                                   "web/txfilter-body.html"
                     INCLUDE_DIRS "." 
                                   "${VSCP_FIRMWARE_DIR}/src/"
                     REQUIRES mbedtls
+                             esp_adc
                              spi_flash
                              esp_partition
                              app_update
