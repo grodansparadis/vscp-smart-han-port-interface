@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261213 | akhe | Schematic rev D: TPS2553 current limit (about 180 mA) replaces the Q3 soft start, C6 1000 µF. Firmware: WiFi transmit power 11 dBm, partial RF calibration, WiFi reconnect back-off, at least 50 ms between paced events |
 | 261213 | akhe | Hardware page shows the revision D schematic (PNG and PDF) |
 | 261213 | akhe | Schematic rev D: slow start so the reservoir capacitor C6 can charge (soft start Q3 on +5V, C1 10 µF, radio start delayed after power-up). Measurement events spread evenly over the event interval |
 | 261203 | akhe | Getting started: VS Code multi-root workspace note — pick the firmware folder with "ESP-IDF: Pick a Workspace Folder" before building |

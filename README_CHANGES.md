@@ -7,6 +7,9 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+- Rev D schematic: TPS2553 current limit switch U4 (R15 150 kΩ, about 180 mA) replaces the Q3 soft start; C6 1000 µF low ESR
+- WiFi: transmit power limited to 11 dBm (`CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM`), partial RF calibration at start, reconnect back-off 1, 2, 4, 8, 16, 30 s
+- Paced events at least 50 ms apart; a newer reading replaces a stale one still waiting in the queue
 - Spread the measurement events of each event interval evenly over the interval, to avoid WiFi transmit bursts (alarms are still sent at once)
 - Rev D schematic: soft start of +5V (Q3, R15, R16, C9), C1 10 µF for a later ESP32 reset release, and a firmware delay before the radio starts after power-up (`CONFIG_SMP1_POWERUP_RADIO_DELAY_MS`, 500 ms), so the reservoir capacitor C6 can charge
 - Pin vscp-firmware to bdee7be (75390ef)

@@ -1273,6 +1273,53 @@ static EventGroupHandle_t wifi_event_group;
 static bool s_wifi_use_secondary    = false;
 static uint8_t s_wifi_retry_counter = 0;
 
+// Reconnect back-off: wait 1, 2, 4, 8, 16 and then 30 s between attempts, so
+// an access point outage does not keep the radio scanning and transmitting
+// (the P1 port gives at most 250 mA). Reset after a stable connection.
+static const uint8_t s_wifi_backoff_s[] = { 1, 2, 4, 8, 16, 30 };
+#define WIFI_BACKOFF_STEPS    (sizeof(s_wifi_backoff_s) / sizeof(s_wifi_backoff_s[0]))
+#define WIFI_STABLE_AFTER_US  (60LL * 1000 * 1000) // Connected this long = stable
+static esp_timer_handle_t s_wifi_reconnect_timer = NULL;
+static uint8_t s_wifi_backoff_step               = 0;
+static int64_t s_wifi_connected_at               = -1; // esp_timer time of the last IP, -1 when not connected
+
+static void
+wifi_reconnect_cb(void *arg)
+{
+  if (s_wifi_connected_at < 0) {
+    esp_wifi_connect();
+  }
+}
+
+static void
+wifi_schedule_reconnect(void)
+{
+  if (NULL == s_wifi_reconnect_timer) {
+    const esp_timer_create_args_t args = { .callback = wifi_reconnect_cb, .name = "wifi_reconnect" };
+    if (ESP_OK != esp_timer_create(&args, &s_wifi_reconnect_timer)) {
+      esp_wifi_connect(); // No timer: reconnect at once as before
+      return;
+    }
+  }
+  uint8_t delay_s = s_wifi_backoff_s[s_wifi_backoff_step];
+  if (s_wifi_backoff_step < WIFI_BACKOFF_STEPS - 1) {
+    s_wifi_backoff_step++;
+  }
+  esp_timer_stop(s_wifi_reconnect_timer);
+  esp_timer_start_once(s_wifi_reconnect_timer, (uint64_t) delay_s * 1000 * 1000);
+  ESP_LOGI(TAG, "Disconnected. Connecting to the AP again in %u s", delay_s);
+}
+
+// Cap the transmit power (P1 supply limit). Call after esp_wifi_start().
+static void
+wifi_apply_tx_power(void)
+{
+  esp_err_t rv = esp_wifi_set_max_tx_power((int8_t) (CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM * 4));
+  if (ESP_OK != rv) {
+    ESP_LOGW(TAG, "Could not set the WiFi transmit power: %s", esp_err_to_name(rv));
+  }
+}
+
 #define PROV_QR_VERSION       "v1"
 #define PROV_TRANSPORT_SOFTAP "softap"
 #define PROV_TRANSPORT_BLE    "ble"
@@ -1579,19 +1626,31 @@ event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *ev
     }
   }
   else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
-    // WiFi station started, initiate connection
+    // WiFi station started: limit the transmit power before the first
+    // connection attempt, then connect
+    wifi_apply_tx_power();
     esp_wifi_connect();
   }
   else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
     ip_event_got_ip_t *event = (ip_event_got_ip_t *) event_data;
     ESP_LOGI(TAG, "Connected with IP Address:" IPSTR, IP2STR(&event->ip_info.ip));
     s_wifi_retry_counter = 0;
+    s_wifi_connected_at  = esp_timer_get_time();
+    if (NULL != s_wifi_reconnect_timer) {
+      esp_timer_stop(s_wifi_reconnect_timer);
+    }
     // Signal main application that WiFi connection is established
     xEventGroupSetBits(wifi_event_group, WIFI_CONNECTED_EVENT);
   }
   else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
     const wifi_event_sta_disconnected_t *disc = (const wifi_event_sta_disconnected_t *) event_data;
     s_wifi_retry_counter++;
+
+    // A connection that lasted counts as stable: start the back-off from 1 s
+    if ((s_wifi_connected_at >= 0) && ((esp_timer_get_time() - s_wifi_connected_at) >= WIFI_STABLE_AFTER_US)) {
+      s_wifi_backoff_step = 0;
+    }
+    s_wifi_connected_at = -1;
 
     if ((NULL != disc) && (disc->reason != WIFI_REASON_NO_AP_FOUND)) {
       ESP_LOGW(TAG,
@@ -1620,8 +1679,7 @@ event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *ev
       }
     }
 
-    ESP_LOGI(TAG, "Disconnected. Connecting to the AP again...");
-    esp_wifi_connect();
+    wifi_schedule_reconnect();
   }
 }
 

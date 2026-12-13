@@ -4,6 +4,12 @@
 
 ### Added
 
+- WiFi transmit power limit, set when the station starts
+  (`CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM`, default 11 dBm). The PHY start-up
+  limit (`CONFIG_ESP_PHY_MAX_WIFI_TX_POWER`) is also 11 dBm.
+- WiFi reconnect back-off: 1, 2, 4, 8, 16, then 30 s between attempts, reset
+  after a connection that lasted 60 s.
+
 - Delay before WiFi/BLE start after a power-on or brownout reset
   (`CONFIG_SMP1_POWERUP_RADIO_DELAY_MS`, default 500 ms), so the reservoir
   capacitor C6 can charge before the RF calibration peaks.
@@ -13,6 +19,10 @@
 - P1 parser measurement events are sent evenly spread over 90 % of the event
   period instead of in one burst, to lower the WiFi transmit peaks on the
   250 mA P1 supply. Alarms are still sent at once.
+- Paced events are at least 50 ms apart, and a newer reading replaces an
+  older one of the same item still waiting in the queue.
+- Partial RF calibration at start (`CONFIG_ESP_PHY_RF_CAL_PARTIAL`) instead of
+  a full calibration on every boot; the calibration data is kept in NVS.
 
 ## 2026-04-10
 

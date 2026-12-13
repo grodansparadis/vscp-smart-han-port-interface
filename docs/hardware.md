@@ -37,7 +37,7 @@ is still available.*
 | Right | USB debug connector J4 (R6, R7), strapping pull-ups R8–R10 and the Boot jumper J5 |
 | Top right (rev D) | Open box Hall sensor U3 (R13, R14, C7, C8) and the two-colour LED D1 |
 | Middle right (rev D) | Repeater output Q2, R11, R12, J6, JP1 |
-| Bottom left, below J1 (rev D) | Soft start of +5V: Q3, R15, R16, C9 |
+| Bottom left, below J1 (rev D) | Current limit of +5V: U4 (TPS2553), R15, C9 |
 
 ## Changes in revision C
 
@@ -78,45 +78,56 @@ follows DSMR 5.0.2:
 
 | Part | Function |
 | ---- | -------- |
-| Q3 AO3401A, R15 (220 kΩ), R16 (100 kΩ), C9 (1 µF) | Soft start (rev D): switches the meter's 5 V (VIN, J1 pin 1) slowly onto the +5 V rail |
+| U4 TPS2553DBV, R15 (150 kΩ 1 %), C9 (100 nF) | Current limit (rev D): passes the meter's 5 V (VIN, J1 pin 1) to the +5 V rail, at most about 180 mA |
 | U2, Recom R-78B3.3-1.0 | Switching regulator, +5 V from the meter to +3.3 V |
 | C2 (10 µF, 50 V) | +5 V input |
 | C3, C4, C5 (0.1 µF, 10 µF, 1 µF) | +3.3 V decoupling |
-| C6 | Optional reservoir capacitor, not fitted by default. See below |
+| C6 (1000 µF, low ESR) | Reservoir capacitor on +3.3 V. Fit it on rev D, see below |
 
 The P1 port supplies at most **250 mA** at 5 V, and some meters switch the port
 off above that (Aidon meters at about 280 mA). Charging a large capacitor at
 power-up draws a current surge that can trip this limit, so the board may then
 fail to start from cold.
 
-### Slow start (rev D)
+### Current limit and slow start (rev D)
 
-Revision D starts up in three slow steps, so that C6 can charge before the
-ESP32 draws its high current peaks:
+Revision D keeps the board within the port's limit in hardware, and starts up
+slowly so that C6 can charge before the ESP32 draws its high current peaks:
 
-1. **Soft start of +5 V.** The P-channel MOSFET Q3 sits between J1 pin 1
-   (net VIN) and the +5 V rail. When the cable is plugged in, C9 holds the gate
-   at the source voltage, so Q3 is off. C9 then charges through R15/R16
-   (time constant about 70 ms) and Q3 turns on gradually over a few tens of
-   milliseconds. +5 V, and with it +3.3 V, rises slowly, and C2, U2 and C6
-   charge with a limited current. With the gate at about −3.4 V when fully on,
-   Q3 drops only a few millivolts at 250 mA.
-2. **Later ESP32 reset release.** C1 on EN is 10 µF (was 1 µF). With R2
+1. **Current limit on +5 V.** The power switch U4 (TI TPS2553, the standard
+   auto-retry version, not the latch-off TPS2553-1) sits between J1 pin 1
+   (net VIN) and the +5 V rail. EN is tied to IN, so it is always on. R15
+   (150 kΩ, 1 %) from ILIM to GND sets the limit to about **180 mA** (154–209 mA
+   with tolerances), below the port's 250 mA. C9 (100 nF) decouples IN.
+   FAULT is not used. The limit also charges C2, U2 and C6 slowly at
+   power-up, and U4 has its own soft start.
+2. **Reservoir C6.** At 5 V and about 90 % efficiency, 180 mA gives about
+   245 mA at 3.3 V. WiFi transmission can briefly draw more (up to about
+   335 mA at full power). C6 on +3.3 V covers the difference: 1000 µF drops
+   about 0.2 V for 100 mA during 2 ms. Use a low-ESR part, 6.3 V or more
+   (8 mm diameter, 3.5 mm pitch).
+3. **Later ESP32 reset release.** C1 on EN is 10 µF (was 1 µF). With R2
    (10 kΩ) the module comes out of reset about 0.1 s after +3.3 V is up.
-3. **Later radio start.** After a power-on or brownout reset, the firmware
-   waits before it starts WiFi and BLE, whose RF calibration draws the highest
-   peaks. The delay is 500 ms by default, set with **Delay before the radio
-   starts after power-up** (`CONFIG_SMP1_POWERUP_RADIO_DELAY_MS`) in
-   menuconfig. A software restart is not delayed.
+4. **Firmware.** After a power-on or brownout reset the firmware waits
+   500 ms before it starts WiFi and BLE (`CONFIG_SMP1_POWERUP_RADIO_DELAY_MS`).
+   It also limits the WiFi transmit power to 11 dBm
+   (`CONFIG_SMP1_WIFI_MAX_TX_POWER_DBM`), does only a partial RF calibration
+   at start, waits longer and longer (1, 2, 4, 8, 16, then 30 s) between WiFi
+   reconnect attempts, and spreads the measurement events over the event
+   interval (see [Spreading the events](p1-parser.md#spreading-the-events)).
 
-Build the board **without C6** first. Fit C6 only if the node restarts when
-WiFi transmits. With the soft start, about 47–220 µF can be used; start at the
-low end and check that it still starts reliably when the cable is plugged in.
-On a revision C board (no soft start), stay at 47–100 µF.
+A larger reservoir on the 5 V side (after U4), as some P1 designs use, helps
+only if the 3.3 V converter works down to about 4 V input. Check the
+R-78B3.3 input range before trying it.
 
-?> The soft start values are calculated, not yet measured on a board. Check
-the current at power-up with an oscilloscope (a shunt in the VIN line) before
-fitting a large C6. More capacitance in C9 gives a slower start.
+On a revision C board (no current limit), fit C6 only if the node restarts
+when WiFi transmits, and stay at 47–100 µF: a larger capacitor can trip the
+port at power-up.
+
+?> The values are calculated, not yet measured on a board. With an
+oscilloscope, check the P1 current (a shunt in the VIN line), +5 V and +3.3 V
+at cold start, with weak WiFi, during an access point outage and during full
+telegram bursts. +3.3 V should stay between 3.0 and 3.6 V without resets.
 
 ## Data signal
 

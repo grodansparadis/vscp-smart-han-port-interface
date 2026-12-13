@@ -19,3 +19,8 @@ CONFIG_MBEDTLS_X509_CRT_WRITE_C=y
 # Size optimization: the ESP32-C3 build does not fit the 1856K app partitions
 # with -Og (debug). -Os leaves about 8% free.
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# P1 supply (250 mA): partial RF calibration at start (calibration data is
+# stored in NVS) and a lower WiFi transmit power limit
+CONFIG_ESP_PHY_RF_CAL_PARTIAL=y
+CONFIG_ESP_PHY_MAX_WIFI_TX_POWER=11

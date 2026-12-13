@@ -70,6 +70,7 @@
 #define TIME_VALID_S    1700000000LL
 #define HAN_PACE_MAX    (HAN_MAX_ITEMS * 2) // Measurement events waiting to be spread out
 #define HAN_PACE_USE    90                  // Percent of the period used, so a batch ends before the next
+#define HAN_PACE_MIN_GAP_MS 50              // Shortest time between two paced events
 #define HAN_PACE_STACK  4096
 
 extern node_persistent_config_t g_persistent;
@@ -657,42 +658,49 @@ send_event(vscp_event_t *ev)
 // WiFi transmission draws the highest current, and the P1 port gives at most
 // 250 mA. Instead of sending all measurement events of a telegram at once,
 // they are queued here and sent evenly spread over the event period (the
-// event interval, or the telegram interval when that is longer). Each event
-// keeps the time stamp of its reading. Alarms are not paced.
+// event interval, or the telegram interval when that is longer), at least
+// HAN_PACE_MIN_GAP_MS apart. Each event keeps the time stamp of its reading.
+// A new reading replaces an older one of the same item that has not been
+// sent yet, so the queue stays bounded and never sends stale values. Alarms
+// are not paced.
 //
+
+typedef struct {
+  vscp_event_t *ev;
+  int key;      // Item index
+  uint32_t gen; // Batch the event belongs to
+} pace_entry_t;
 
 static SemaphoreHandle_t s_pace_mutex = NULL;
 static TaskHandle_t s_pace_task       = NULL;
-static vscp_event_t *s_pace[HAN_PACE_MAX];
-static int s_pace_n        = 0; // Events in the batch
+static pace_entry_t s_pace[HAN_PACE_MAX];
+static int s_pace_n        = 0; // Events in the queue
 static int s_pace_next     = 0; // Next event to send
-static int64_t s_pace_t0   = 0; // Start of the batch (us)
+static int64_t s_pace_t0   = 0; // Start of the schedule (us)
 static int64_t s_pace_slot = 0; // Time between two events (us)
+static uint32_t s_pace_gen = 0; // Current batch
 
-// Start a new batch. Events left over from the previous batch are sent now.
+// Start a new batch. Events not sent yet stay queued (moved to the front).
 static void
 pace_begin(void)
 {
-  vscp_event_t *left[HAN_PACE_MAX];
-  int nleft = 0;
-
   xSemaphoreTake(s_pace_mutex, portMAX_DELAY);
+  int n = 0;
   for (int i = s_pace_next; i < s_pace_n; i++) {
-    left[nleft++] = s_pace[i];
+    s_pace[n++] = s_pace[i];
   }
-  s_pace_n    = 0;
+  s_pace_n    = n;
   s_pace_next = 0;
+  s_pace_gen++;
   xSemaphoreGive(s_pace_mutex);
-
-  for (int i = 0; i < nleft; i++) {
-    send_event(left[i]);
-    vscp_fwhlp_deleteEvent(&left[i]);
-  }
 }
 
-// Queue a copy of a measurement event, or send it at once if there is no room
+// Queue a copy of the measurement event of item "key". An event of the same
+// item left over from an earlier batch is replaced by the newer reading. (An
+// item whose token matches several lines gives several events per batch:
+// those are all kept.)
 static void
-pace_add(const vscp_event_t *ev)
+pace_add(const vscp_event_t *ev, int key)
 {
   vscp_event_t *pnew = vscp_fwhlp_mkEventCopy(ev);
   if (NULL == pnew) {
@@ -700,26 +708,50 @@ pace_add(const vscp_event_t *ev)
     return;
   }
 
+  vscp_event_t *old = NULL;
   xSemaphoreTake(s_pace_mutex, portMAX_DELAY);
-  if (s_pace_n < HAN_PACE_MAX) {
-    s_pace[s_pace_n++] = pnew;
-    pnew               = NULL;
+  int i;
+  for (i = s_pace_next; i < s_pace_n; i++) {
+    if ((s_pace[i].key == key) && (s_pace[i].gen != s_pace_gen)) {
+      break;
+    }
+  }
+  if (i < s_pace_n) {
+    old           = s_pace[i].ev; // Stale reading
+    s_pace[i].ev  = pnew;
+    s_pace[i].gen = s_pace_gen;
+    pnew          = NULL;
+  }
+  else if (s_pace_n < HAN_PACE_MAX) {
+    s_pace[s_pace_n].ev  = pnew;
+    s_pace[s_pace_n].key = key;
+    s_pace[s_pace_n].gen = s_pace_gen;
+    s_pace_n++;
+    pnew = NULL;
   }
   xSemaphoreGive(s_pace_mutex);
 
-  if (NULL != pnew) { // Batch full
+  if (NULL != old) {
+    vscp_fwhlp_deleteEvent(&old);
+  }
+  if (NULL != pnew) { // Queue full
     send_event(pnew);
     vscp_fwhlp_deleteEvent(&pnew);
   }
 }
 
-// Spread the queued batch over period_ms. The first event goes at once.
+// Spread the queued events over period_ms, at least HAN_PACE_MIN_GAP_MS
+// apart. The first event goes at once.
 static void
 pace_commit(int64_t period_ms)
 {
   xSemaphoreTake(s_pace_mutex, portMAX_DELAY);
+  int n       = s_pace_n - s_pace_next;
   s_pace_t0   = esp_timer_get_time();
-  s_pace_slot = (s_pace_n > 1) ? (period_ms * 1000 * HAN_PACE_USE / 100) / s_pace_n : 0;
+  s_pace_slot = (n > 1) ? (period_ms * 1000 * HAN_PACE_USE / 100) / n : 0;
+  if (s_pace_slot < (int64_t) HAN_PACE_MIN_GAP_MS * 1000) {
+    s_pace_slot = (int64_t) HAN_PACE_MIN_GAP_MS * 1000;
+  }
   xSemaphoreGive(s_pace_mutex);
   xTaskNotifyGive(s_pace_task);
 }
@@ -736,7 +768,7 @@ pace_task(void *pvParameters)
       int64_t due = s_pace_t0 + (int64_t) s_pace_next * s_pace_slot;
       int64_t now = esp_timer_get_time();
       if (now >= due) {
-        ev = s_pace[s_pace_next++];
+        ev = s_pace[s_pace_next++].ev;
       }
       else {
         wait = pdMS_TO_TICKS((due - now + 999) / 1000);
@@ -772,7 +804,7 @@ unit_code(han_item_t *it, const char *unit)
 }
 
 static void
-send_measurement(han_item_t *it, double value, const char *unit)
+send_measurement(han_config_t *cfg, han_item_t *it, double value, const char *unit)
 {
   uint8_t data[48];
   uint16_t size = 0;
@@ -838,7 +870,7 @@ send_measurement(han_item_t *it, double value, const char *unit)
   init_event(&ev, it->vclass, it->vtype, it->guid_lsb);
   ev.sizeData = size;
   ev.pdata    = data;
-  pace_add(&ev);
+  pace_add(&ev, (int) (it - cfg->items));
 }
 
 // Alarms on store name "store" with the new value. Call with config lock held.
@@ -968,12 +1000,12 @@ on_line(const p1_line_t *l, void *pctx)
     }
     if (ctx->send) {
       if (it->average && (it->count > 0)) {
-        send_measurement(it, it->sum / (double) it->count, l->unit);
+        send_measurement(ctx->cfg, it, it->sum / (double) it->count, l->unit);
         it->sum   = 0;
         it->count = 0;
       }
       else {
-        send_measurement(it, value, l->unit);
+        send_measurement(ctx->cfg, it, value, l->unit);
       }
     }
     if ('\0' != it->store[0]) {

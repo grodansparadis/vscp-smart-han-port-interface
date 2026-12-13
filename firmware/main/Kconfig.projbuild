@@ -107,4 +107,15 @@ menu "VSCP Smart meter i/f Configuration"
             and the P1 port gives at most 250 mA. The delay lets the reservoir
             capacitor (C6) charge first. Software restarts are not delayed.
             0 turns the delay off.
+
+    config SMP1_WIFI_MAX_TX_POWER_DBM
+        int "Maximum WiFi transmit power (dBm)"
+        range 2 20
+        default 11
+        help
+            Upper limit for the WiFi transmit power, set when the station
+            starts. Transmitting draws the highest current, and the P1 port
+            gives at most 250 mA. 11 dBm lowers the peaks. Raise it if the
+            node is far from the access point and the connection is poor.
+            The ESP32-C3 maximum is 20 dBm.
 endmenu
