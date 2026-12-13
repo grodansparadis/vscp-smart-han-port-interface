@@ -7,7 +7,8 @@ folder:
 | File | Contents |
 | ---- | -------- |
 | `kicad/ble-han-port-if.kicad_sch`, `.kicad_pcb`, `.kicad_pro` | KiCad schematic, PCB and project |
-| `kicad/schema_rev_c.pdf` | Schematic as PDF |
+| `kicad/schema_rev_d.pdf` | Schematic of revision D as PDF (schematic only, the PCB is still rev C) |
+| `kicad/schema_rev_c.pdf` | Schematic of revision C as PDF |
 | `gerbers/ble-han-port-if_rev_c.zip` | Gerbers and drill files, ready to upload to a board maker |
 | `kicad/DRC.rpt` | Design rule check of rev C: no violations |
 
@@ -17,11 +18,15 @@ example at JLCPCB.
 
 ## Schematic
 
-[![Schematic, revision C](images/schema_rev_c.png)](images/schema_rev_c.png)
+[![Schematic, revision D](images/schema_rev_d.png)](images/schema_rev_d.png)
 
-*Schematic of revision C. Click to enlarge, or open the
-[PDF](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/kicad/schema_rev_c.pdf)
-for full detail.*
+*Schematic of revision D. Click to enlarge, or open the
+[PDF](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/kicad/schema_rev_d.pdf)
+for full detail. Revision D is so far only in the schematic: the PCB, the
+Gerbers and the parts list on this page are revision C, apart from the parts
+marked rev D. The
+[revision C schematic](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/kicad/schema_rev_c.pdf)
+is still available.*
 
 | Area in the schematic | Contents |
 | --------------------- | -------- |
