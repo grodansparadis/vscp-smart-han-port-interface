@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-13
+
+### Added
+
+- Delay before WiFi/BLE start after a power-on or brownout reset
+  (`CONFIG_SMP1_POWERUP_RADIO_DELAY_MS`, default 500 ms), so the reservoir
+  capacitor C6 can charge before the RF calibration peaks.
+
+### Changed
+
+- P1 parser measurement events are sent evenly spread over 90 % of the event
+  period instead of in one burst, to lower the WiFi transmit peaks on the
+  250 mA P1 supply. Alarms are still sent at once.
+
 ## 2026-04-10
 
 ### Added

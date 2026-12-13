@@ -32,6 +32,7 @@ for full detail.*
 | Right | USB debug connector J4 (R6, R7), strapping pull-ups R8–R10 and the Boot jumper J5 |
 | Top right (rev D) | Open box Hall sensor U3 (R13, R14, C7, C8) and the two-colour LED D1 |
 | Middle right (rev D) | Repeater output Q2, R11, R12, J6, JP1 |
+| Bottom left, below J1 (rev D) | Soft start of +5V: Q3, R15, R16, C9 |
 
 ## Changes in revision C
 
@@ -72,6 +73,7 @@ follows DSMR 5.0.2:
 
 | Part | Function |
 | ---- | -------- |
+| Q3 AO3401A, R15 (220 kΩ), R16 (100 kΩ), C9 (1 µF) | Soft start (rev D): switches the meter's 5 V (VIN, J1 pin 1) slowly onto the +5 V rail |
 | U2, Recom R-78B3.3-1.0 | Switching regulator, +5 V from the meter to +3.3 V |
 | C2 (10 µF, 50 V) | +5 V input |
 | C3, C4, C5 (0.1 µF, 10 µF, 1 µF) | +3.3 V decoupling |
@@ -80,9 +82,36 @@ follows DSMR 5.0.2:
 The P1 port supplies at most **250 mA** at 5 V, and some meters switch the port
 off above that (Aidon meters at about 280 mA). Charging a large capacitor at
 power-up draws a current surge that can trip this limit, so the board may then
-fail to start from cold. Build the board **without C6** first. Fit C6 only if
-the node restarts when WiFi transmits, start at the low end (about 47–100 µF)
-and check that it still starts reliably when the cable is plugged in.
+fail to start from cold.
+
+### Slow start (rev D)
+
+Revision D starts up in three slow steps, so that C6 can charge before the
+ESP32 draws its high current peaks:
+
+1. **Soft start of +5 V.** The P-channel MOSFET Q3 sits between J1 pin 1
+   (net VIN) and the +5 V rail. When the cable is plugged in, C9 holds the gate
+   at the source voltage, so Q3 is off. C9 then charges through R15/R16
+   (time constant about 70 ms) and Q3 turns on gradually over a few tens of
+   milliseconds. +5 V, and with it +3.3 V, rises slowly, and C2, U2 and C6
+   charge with a limited current. With the gate at about −3.4 V when fully on,
+   Q3 drops only a few millivolts at 250 mA.
+2. **Later ESP32 reset release.** C1 on EN is 10 µF (was 1 µF). With R2
+   (10 kΩ) the module comes out of reset about 0.1 s after +3.3 V is up.
+3. **Later radio start.** After a power-on or brownout reset, the firmware
+   waits before it starts WiFi and BLE, whose RF calibration draws the highest
+   peaks. The delay is 500 ms by default, set with **Delay before the radio
+   starts after power-up** (`CONFIG_SMP1_POWERUP_RADIO_DELAY_MS`) in
+   menuconfig. A software restart is not delayed.
+
+Build the board **without C6** first. Fit C6 only if the node restarts when
+WiFi transmits. With the soft start, about 47–220 µF can be used; start at the
+low end and check that it still starts reliably when the cable is plugged in.
+On a revision C board (no soft start), stay at 47–100 µF.
+
+?> The soft start values are calculated, not yet measured on a board. Check
+the current at power-up with an oscilloscope (a shunt in the VIN line) before
+fitting a large C6. More capacitance in C9 gives a slower start.
 
 ## Data signal
 
@@ -112,7 +141,7 @@ so use the USB serial port (J4) for log output.
 
 | Connector / function | Pins | ESP32-C3 |
 | -------------------- | ---- | -------- |
-| **J2** Reset | 1 GND, 2 EN | Short to reset. EN has R2 (10 kΩ) to +3.3 V and C1 (1 µF) to GND |
+| **J2** Reset | 1 GND, 2 EN | Short to reset. EN has R2 (10 kΩ) to +3.3 V and C1 (10 µF, 1 µF before rev D) to GND |
 | **J5** Boot | 1 GND, 2 GPIO9 | Short while resetting to enter download mode |
 | **J3** Two-colour LED, common cathode | 1 LED A (via R4, 470 Ω), 2 GND, 3 LED B (via R5, 470 Ω) | LED A on GPIO0, LED B on GPIO1 |
 | **J4** Debug (USB serial and JTAG) | 1 +3.3 V, 2 D−, 3 D+, 4 GND | GPIO18/GPIO19 through R6/R7 (27 Ω). Do not connect USB VBUS (5 V) to pin 1 |

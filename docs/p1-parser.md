@@ -172,6 +172,19 @@ every telegram, as the driver does. A meter that sends every second with 26
 items would then produce 26 events a second, so the default is `10`.
 [Alarms](#alarms) are checked on every telegram regardless.
 
+#### Spreading the events
+
+WiFi transmission draws the most current, and the P1 port gives at most
+250 mA. So the measurement events of one interval are not sent all at once:
+they are sent evenly spread over 90 % of the interval. With 26 items and
+`event-interval` 10, one event goes out about every 0.35 s. With `0` the
+events are spread over the time between two telegrams (about 35 ms apart for
+a meter that sends every second). If the meter sends less often than
+`event-interval`, the telegram interval is used.
+
+Each event keeps the time stamp of its reading, so the spreading does not
+change the measured time. Alarms are sent at once.
+
 #### Averaging
 
 With an interval longer than the meter's telegram interval, several readings

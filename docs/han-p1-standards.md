@@ -143,7 +143,9 @@ try 7N1.
 - **Special:** Aidon ports have overcurrent protection (about 280 mA) that
   switches the port off and retries ("hiccup" mode) when a reader draws too
   much current. A large capacitor on the reader's 5 V input can trip it at
-  power-up: don't fit the optional C6 on this board unless it is needed.
+  power-up: don't fit the optional C6 on this board unless it is needed. From
+  revision D, the soft start (Q3) limits this surge, see
+  [Slow start](hardware.md#slow-start-rev-d).
 
 ### Norway
 

@@ -68,6 +68,9 @@
 #define HAN_TASK_STACK  6144
 #define HAN_HEAD        (VSCP_HEADER16_GUID_TYPE_STANDARD | 0x60) // Normal priority
 #define TIME_VALID_S    1700000000LL
+#define HAN_PACE_MAX    (HAN_MAX_ITEMS * 2) // Measurement events waiting to be spread out
+#define HAN_PACE_USE    90                  // Percent of the period used, so a batch ends before the next
+#define HAN_PACE_STACK  4096
 
 extern node_persistent_config_t g_persistent;
 
@@ -648,6 +651,111 @@ send_event(vscp_event_t *ev)
   }
 }
 
+///////////////////////////////////////////////////////////////////////////////
+// Pacing
+//
+// WiFi transmission draws the highest current, and the P1 port gives at most
+// 250 mA. Instead of sending all measurement events of a telegram at once,
+// they are queued here and sent evenly spread over the event period (the
+// event interval, or the telegram interval when that is longer). Each event
+// keeps the time stamp of its reading. Alarms are not paced.
+//
+
+static SemaphoreHandle_t s_pace_mutex = NULL;
+static TaskHandle_t s_pace_task       = NULL;
+static vscp_event_t *s_pace[HAN_PACE_MAX];
+static int s_pace_n        = 0; // Events in the batch
+static int s_pace_next     = 0; // Next event to send
+static int64_t s_pace_t0   = 0; // Start of the batch (us)
+static int64_t s_pace_slot = 0; // Time between two events (us)
+
+// Start a new batch. Events left over from the previous batch are sent now.
+static void
+pace_begin(void)
+{
+  vscp_event_t *left[HAN_PACE_MAX];
+  int nleft = 0;
+
+  xSemaphoreTake(s_pace_mutex, portMAX_DELAY);
+  for (int i = s_pace_next; i < s_pace_n; i++) {
+    left[nleft++] = s_pace[i];
+  }
+  s_pace_n    = 0;
+  s_pace_next = 0;
+  xSemaphoreGive(s_pace_mutex);
+
+  for (int i = 0; i < nleft; i++) {
+    send_event(left[i]);
+    vscp_fwhlp_deleteEvent(&left[i]);
+  }
+}
+
+// Queue a copy of a measurement event, or send it at once if there is no room
+static void
+pace_add(const vscp_event_t *ev)
+{
+  vscp_event_t *pnew = vscp_fwhlp_mkEventCopy(ev);
+  if (NULL == pnew) {
+    send_event((vscp_event_t *) ev); // Out of memory: send without pacing
+    return;
+  }
+
+  xSemaphoreTake(s_pace_mutex, portMAX_DELAY);
+  if (s_pace_n < HAN_PACE_MAX) {
+    s_pace[s_pace_n++] = pnew;
+    pnew               = NULL;
+  }
+  xSemaphoreGive(s_pace_mutex);
+
+  if (NULL != pnew) { // Batch full
+    send_event(pnew);
+    vscp_fwhlp_deleteEvent(&pnew);
+  }
+}
+
+// Spread the queued batch over period_ms. The first event goes at once.
+static void
+pace_commit(int64_t period_ms)
+{
+  xSemaphoreTake(s_pace_mutex, portMAX_DELAY);
+  s_pace_t0   = esp_timer_get_time();
+  s_pace_slot = (s_pace_n > 1) ? (period_ms * 1000 * HAN_PACE_USE / 100) / s_pace_n : 0;
+  xSemaphoreGive(s_pace_mutex);
+  xTaskNotifyGive(s_pace_task);
+}
+
+static void
+pace_task(void *pvParameters)
+{
+  while (true) {
+    vscp_event_t *ev = NULL;
+    TickType_t wait  = portMAX_DELAY;
+
+    xSemaphoreTake(s_pace_mutex, portMAX_DELAY);
+    if (s_pace_next < s_pace_n) {
+      int64_t due = s_pace_t0 + (int64_t) s_pace_next * s_pace_slot;
+      int64_t now = esp_timer_get_time();
+      if (now >= due) {
+        ev = s_pace[s_pace_next++];
+      }
+      else {
+        wait = pdMS_TO_TICKS((due - now + 999) / 1000);
+        if (0 == wait) {
+          wait = 1;
+        }
+      }
+    }
+    xSemaphoreGive(s_pace_mutex);
+
+    if (NULL != ev) {
+      send_event(ev);
+      vscp_fwhlp_deleteEvent(&ev);
+      continue;
+    }
+    ulTaskNotifyTake(pdTRUE, wait);
+  }
+}
+
 static uint8_t
 unit_code(han_item_t *it, const char *unit)
 {
@@ -730,7 +838,7 @@ send_measurement(han_item_t *it, double value, const char *unit)
   init_event(&ev, it->vclass, it->vtype, it->guid_lsb);
   ev.sizeData = size;
   ev.pdata    = data;
-  send_event(&ev);
+  pace_add(&ev);
 }
 
 // Alarms on store name "store" with the new value. Call with config lock held.
@@ -912,8 +1020,9 @@ set_time_from_meter(const char *stamp)
 static void
 handle_telegram(const p1_parser_t *p)
 {
-  static int64_t s_last_events_ms = -1000000;
-  int64_t now_ms                  = esp_timer_get_time() / 1000;
+  static int64_t s_last_events_ms   = -1000000;
+  static int64_t s_last_telegram_ms = -1;
+  int64_t now_ms                    = esp_timer_get_time() / 1000;
   telegram_ctx_t ctx              = { 0 };
   char header[48];
 
@@ -925,10 +1034,27 @@ handle_telegram(const p1_parser_t *p)
   ctx.send = (0 == s_cfg.event_interval) || ((now_ms - s_last_events_ms) >= (int64_t) s_cfg.event_interval * 1000);
   if (ctx.send) {
     s_last_events_ms = now_ms;
+    pace_begin();
+  }
+
+  // Period the events are spread over: the event interval, or the time
+  // between telegrams when that is longer (1 s until it is known, at most 60 s)
+  int64_t tel_ms = (s_last_telegram_ms >= 0) ? (now_ms - s_last_telegram_ms) : 1000;
+  if ((tel_ms <= 0) || (tel_ms > 60000)) {
+    tel_ms = 1000;
+  }
+  s_last_telegram_ms = now_ms;
+  int64_t period_ms  = (int64_t) s_cfg.event_interval * 1000;
+  if (period_ms < tel_ms) {
+    period_ms = tel_ms;
   }
 
   p1_for_each_line(p->buf, p->len, on_line, &ctx, header, sizeof(header));
   xSemaphoreGive(s_cfg_mutex);
+
+  if (ctx.send) {
+    pace_commit(period_ms);
+  }
 
   // Dutch meters only report per tariff
   for (int d = 0; d < 2; d++) {
@@ -1352,7 +1478,11 @@ han_start(void)
 
   s_cfg_mutex  = xSemaphoreCreateMutex();
   s_stat_mutex = xSemaphoreCreateMutex();
-  if ((NULL == s_cfg_mutex) || (NULL == s_stat_mutex)) {
+  s_pace_mutex = xSemaphoreCreateMutex();
+  if ((NULL == s_cfg_mutex) || (NULL == s_stat_mutex) || (NULL == s_pace_mutex)) {
+    return ESP_ERR_NO_MEM;
+  }
+  if (pdPASS != xTaskCreate(pace_task, "han_pace", HAN_PACE_STACK, NULL, 5, &s_pace_task)) {
     return ESP_ERR_NO_MEM;
   }
 

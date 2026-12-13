@@ -66,6 +66,7 @@
 #include <lwip/ip4_addr.h>
 #include <nvs_flash.h>
 #include <esp_random.h>
+#include <esp_system.h>
 
 #include <network_provisioning/manager.h>
 
@@ -2121,6 +2122,20 @@ app_main(void)
 #ifdef CONFIG_SMP1_PROV_TRANSPORT_SOFTAP
   // Create WiFi AP interface for SoftAP provisioning
   esp_netif_create_default_wifi_ap();
+#endif
+
+  // After a cold start, wait before the radio is started. The WiFi/BLE start
+  // (RF calibration) draws the highest current peaks. The delay gives the
+  // reservoir capacitor (C6) time to charge from the current limited P1 port
+  // first. Software restarts skip the delay: the capacitor is already charged.
+#if CONFIG_SMP1_POWERUP_RADIO_DELAY_MS > 0
+  {
+    esp_reset_reason_t reason = esp_reset_reason();
+    if ((ESP_RST_POWERON == reason) || (ESP_RST_BROWNOUT == reason)) {
+      ESP_LOGI(TAG, "Cold start: waiting %d ms before starting the radio", CONFIG_SMP1_POWERUP_RADIO_DELAY_MS);
+      vTaskDelay(pdMS_TO_TICKS(CONFIG_SMP1_POWERUP_RADIO_DELAY_MS));
+    }
+  }
 #endif
 
   // Initialize WiFi driver with default configuration

@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261213 | akhe | Schematic rev D: slow start so the reservoir capacitor C6 can charge (soft start Q3 on +5V, C1 10 µF, radio start delayed after power-up). Measurement events spread evenly over the event interval |
 | 261203 | akhe | Getting started: VS Code multi-root workspace note — pick the firmware folder with "ESP-IDF: Pick a Workspace Folder" before building |
 | 261203 | akhe | Open box alert: Hall sensor settings page, Alarm / Alarm reset events. ESP32-C3 builds use size optimization |
 | 261203 | akhe | Schematic rev D: open box Hall sensor (SS49E) on GPIO3, two-colour LED D1 on the board |

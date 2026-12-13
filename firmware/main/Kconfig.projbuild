@@ -96,4 +96,15 @@ menu "VSCP Smart meter i/f Configuration"
         default y
         help
             This enables BLE 4.2 features for Bluedroid.
+
+    config SMP1_POWERUP_RADIO_DELAY_MS
+        int "Delay before the radio starts after power-up (ms)"
+        range 0 5000
+        default 500
+        help
+            After a power-on or brownout reset, wait this long before WiFi and
+            BLE are started. The radio start draws the highest current peaks,
+            and the P1 port gives at most 250 mA. The delay lets the reservoir
+            capacitor (C6) charge first. Software restarts are not delayed.
+            0 turns the delay off.
 endmenu
