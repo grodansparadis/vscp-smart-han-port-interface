@@ -11,7 +11,7 @@
   "idf.adapterTargetName": "esp32c3",
   "C_Cpp.intelliSenseEngine": "Tag Parser",
   "idf.flashType": "UART",
-  "idf.port": "/dev/ttyACM0",
+  "idf.port": "/dev/ttyACM2",
   "esp32.port": "-p ${config:idf.port}",
   // Use board or interface as needed for openocd functionality
   "esp32.openocd.board":"esp32c3-builtin.cfg",
