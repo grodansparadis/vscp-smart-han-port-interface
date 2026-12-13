@@ -87,7 +87,8 @@ follows DSMR 5.0.2:
 The P1 port supplies at most **250 mA** at 5 V, and some meters switch the port
 off above that (Aidon meters at about 280 mA). Charging a large capacitor at
 power-up draws a current surge that can trip this limit, so the board may then
-fail to start from cold.
+fail to start from cold. For an explanation without electronics background, see
+[The power dilemma, in plain words](simulator.md#the-power-dilemma-in-plain-words).
 
 ### Current limit and slow start (rev D)
 

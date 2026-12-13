@@ -24,7 +24,8 @@ Build artifacts are written to `firmware/build/`.
 [simulator/](simulator/) is a separate ESP-IDF project for an ESP32-C3 that
 behaves like a meter's P1 port: realistic, random telegrams (Swedish HAN or
 Dutch DSMR 5.0.2) with the right signal levels and CRC, to test the reader on
-the bench. See [simulator/README.md](simulator/README.md) for the wiring.
+the bench, on an ESP32-C3 or on a PC with a USB to TTL serial adapter. See
+[docs/simulator.md](docs/simulator.md) for how to use it, with schematics.
 
 ![](images/Screenshot-from-2022-10-18-22-13-59.png)
 

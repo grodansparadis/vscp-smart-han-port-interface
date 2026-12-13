@@ -11,6 +11,7 @@
   * [VSCP link client](./link-client.md)
   * [Examples: alarms and load shedding](./examples.md)
   * [Security](./security.md)
+  * [P1 meter simulator](./simulator.md)
 * Reference
   * [Events](./vscp-events.md)
   * [HTTP API](./http-api.md)

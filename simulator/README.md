@@ -56,6 +56,11 @@ including `!`, as DSMR specifies.
 
 ## Wiring
 
+Schematics: [ESP32-C3](../docs/images/simulator-esp32c3.svg),
+[USB to TTL adapter](../docs/images/simulator-usb-ttl.svg). They are also on
+the [P1 meter simulator](../docs/simulator.md) page of the documentation, and
+are drawn by `tools/schematics.py`.
+
 A meter's P1 port is an RJ12 (6P6C) socket. The reader's cable plugs into it.
 
 | RJ12 pin | Signal | Simulator |
