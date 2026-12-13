@@ -19,6 +19,15 @@
   (`CONFIG_SMP1_POWERUP_RADIO_DELAY_MS`, default 500 ms), so the reservoir
   capacitor C6 can charge before the RF calibration peaks.
 
+### Fixed
+
+- Saving the WiFi page now applies changed networks, passwords and IP
+  settings: the node reconnects about a second after the reply. Before, the
+  page said it would reconnect, but the settings were only used after a
+  restart, and the reconnect function did not load a new SSID or password.
+- No more "conflict found for GPIO[0]/[1]" warnings at start: the LED pins
+  were configured twice.
+
 ### Changed
 
 - P1 parser measurement events are sent evenly spread over 90 % of the event

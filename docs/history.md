@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261213 | akhe | Saving the WiFi page reconnects with changed network and IP settings |
 | 261213 | akhe | WiFi transmit power and radio start delay can be set on the WiFi page, `event-gap` in the P1 parser configuration |
 | 261213 | akhe | Schematic rev D: TPS2553 current limit (about 180 mA) replaces the Q3 soft start, C6 1000 µF. Firmware: WiFi transmit power 11 dBm, partial RF calibration, WiFi reconnect back-off, at least 50 ms between paced events |
 | 261213 | akhe | Hardware page shows the revision D schematic (PNG and PDF) |
