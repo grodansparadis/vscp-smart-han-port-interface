@@ -202,20 +202,8 @@ firmware's repeater stays off (`repeat-gpio` -1, the default).
 
 ### Proposed circuit (rev D)
 
-```
-                    +3V3
-                     |
-                    [R12]  10 kΩ  keeps Q2 on while the ESP32 resets
-                     |
- U1 GPIO10 ----------+----[R11]----+         J6  RJ12 6P6C (to the second device)
- (pad 10)                  4.7 kΩ  |            1  +5V  ---- JP1 (solder jumper, open) ---- +5V
-                                   |  |C        2  REQ       not connected
-                                   +--|  Q2     3  Data GND --------------------------------- GND
-                                  B   |  BC847  4  NC
-                                      |E        5  Data  ------------------------------------ Q2 collector
-                                      |         6  GND  ------------------------------------- GND
-                                     GND
-```
+
+![](./images/repeat_circuit.jpeg)
 
 | Ref | Part | Function |
 | --- | ---- | -------- |
@@ -252,18 +240,7 @@ A magnet in the lid and a Hall sensor on the board tell when the box is
 opened. Like the repeater stage, it is drawn in the KiCad schematic but not
 yet on the PCB.
 
-```
-          +5V
-           |
-     +-----+
-     |     |1 Vcc
-   [C8]  +-+--------+ 3 Vout       R13 10 kΩ           HALL
-  100 nF | U3 SS49E |-------------[R13]------+----+---------- U1 GPIO3 (ADC1_CH3)
-     |   +-+--------+                        |    |
-    GND    |2 GND                          [R14] [C7]
-          GND                         10 kΩ  |    | 100 nF
-                                            GND  GND
-```
+![](./images/open_box_alert.jpeg)
 
 | Ref | Part | Function |
 | --- | ---- | -------- |
