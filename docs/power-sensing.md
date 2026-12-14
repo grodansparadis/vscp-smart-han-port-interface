@@ -10,7 +10,7 @@ pump before the main fuse trips.
 Each rule watches one phase (L1, L2 or L3) or the highest current of the three.
 A rule is always in one of two states, **normal** or **over**:
 
-![](./images/current_sense_statest.jpeg)
+![](./images/current_sense_states.jpeg)
 
 
 - When the current has stayed **above** the over limit for the over time, the

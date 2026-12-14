@@ -51,7 +51,7 @@ description of what the node does.
 
 ## How it fits together
 
-![](./images/telegra_data_flow.jpeg)
+![](./images/telegram_data_flow.jpeg)
 
 
 
