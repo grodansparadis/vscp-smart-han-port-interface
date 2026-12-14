@@ -3,18 +3,8 @@
 This page describes everything the node does, from power-up to the events it
 sends. Each section links to the detailed page where there is one.
 
-```
- Meter ──P1──▶ UART ──▶ P1 parser ──┬──▶ Power data ──┬──▶ Power meter page (/power)
-                                    │                 ├──▶ Hourly / monthly / yearly history
-                                    │                 └──▶ Power sensing rules ──▶ Modbus TCP writes
-                                    │                                │
-                                    └──▶ Measurement + alarm events ─┴──▶ Event dispatcher
-                                                                              │
-          ┌──────────────┬──────────────┬──────────┬───────────┬──────────────┼──────────────┐
-          ▼              ▼              ▼          ▼           ▼              ▼              ▼
-     VSCP link      VSCP link        MQTT     Multicast       UDP        Websockets     (statistics)
-     server         client                                              ws1 / ws2
-```
+![](./images/device_functionality.jpeg)
+
 
 ## At a glance
 

@@ -51,13 +51,9 @@ description of what the node does.
 
 ## How it fits together
 
-```
- Electricity meter                 HAN port interface                       Your system
- ┌─────────────┐  P1 telegram  ┌──────────────────────────┐
- │  HAN / P1   │──────────────▶│ UART ─▶ P1 parser ─┬─▶ Power page, history │──▶ Browser
- │  (RJ12)     │  115200 8N1   │                    └─▶ VSCP events        │──▶ MQTT, VSCP link,
- └─────────────┘  every 1-10 s └──────────────────────────┘                     UDP, multicast, websockets
-```
+![](./images/telegra_data_flow.jpeg)
+
+
 
 ## Supported meters
 

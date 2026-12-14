@@ -10,12 +10,8 @@ pump before the main fuse trips.
 Each rule watches one phase (L1, L2 or L3) or the highest current of the three.
 A rule is always in one of two states, **normal** or **over**:
 
-```
-            current > over limit for over time
-  normal  ─────────────────────────────────────▶  over
-          ◀─────────────────────────────────────
-            current ≤ under limit for under time
-```
+![](./images/current_sense_statest.jpeg)
+
 
 - When the current has stayed **above** the over limit for the over time, the
   rule changes to **over** and runs its *over* actions.
