@@ -7,6 +7,7 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+- P1 meter simulator boards in `simulator/hardware/`: KiCad schematic, PCB, BOM and Gerbers for a USB to TTL adapter board and an ESP32-C3 SuperMini board
 - Schematic rev D: the repeater output (Q2, R11, R12, J6, JP1) is optional, its parts are DNP by default
 - P1 meter simulator in `simulator/`, for an ESP32-C3 or a PC with a USB to TTL serial adapter (`simulator/pc`): Swedish HAN and Dutch DSMR 5.0.2 telegrams with realistic random values, host test against the reader's parser
 - Fix: saving the WiFi page reconnects with changed network and IP settings; LED pins no longer configured twice

@@ -81,6 +81,41 @@ GPIO6. Set **Data request input GPIO** to 6 in menuconfig.
 | RJ12 socket | 6P6C | Pin 1 +5 V, 2 REQ, 3 GND, 4 not connected, 5 Data, 6 GND |
 | R3, R4, R5 | see the schematics | Only for the data request |
 
+### Ready-made boards
+
+Instead of building the circuit on a breadboard, you can order a small board
+for it. There is one for each way of running the simulator, both with
+through-hole parts only, so they are easy to solder by hand. The KiCad
+projects, schematics, parts lists and Gerbers are in
+[simulator/hardware](https://github.com/grodansparadis/vscp-smart-han-port-interface/tree/main/simulator/hardware).
+
+| Board | Plug in | Schematic | Gerbers |
+| ----- | ------- | --------- | ------- |
+| USB to TTL, 58 × 40 mm | A USB-TTL adapter with the FTDI 6-pin header (GND, CTS, VCC, TXD, RXD, DTR), set to 5 V | [PDF](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/simulator/hardware/p1sim-usb-ttl/p1sim-usb-ttl.pdf) | [zip](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/simulator/hardware/p1sim-usb-ttl/gerbers/p1sim-usb-ttl.zip) |
+| ESP32-C3, 64 × 43 mm | An ESP32-C3 SuperMini in two 1x8 sockets, or any ESP32-C3 board wired to the EXT header | [PDF](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/simulator/hardware/p1sim-esp32c3/p1sim-esp32c3.pdf) | [zip](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/simulator/hardware/p1sim-esp32c3/gerbers/p1sim-esp32c3.zip) |
+
+[![The USB to TTL simulator board](images/simulator-pcb-usb-ttl.png)](images/simulator-pcb-usb-ttl.png ':ignore :target=_blank')
+
+[![The ESP32-C3 simulator board](images/simulator-pcb-esp32c3.png)](images/simulator-pcb-esp32c3.png ':ignore :target=_blank')
+
+Both boards have the circuits from the schematics above, and also:
+
+- **JP1**, a jumper in the 5 V line to the reader. Take it off and connect an
+  ammeter (or a 1 Ω shunt for an oscilloscope) in its place to measure the
+  reader's current.
+- **J3**, test pins for DATA, REQ and GND, for an oscilloscope or a logic
+  analyser.
+- Q1 (and Q2) are **BC547** in TO-92: pins C-B-E. A 2N3904 has the pins the
+  other way round (E-B-C): fit it turned around, with the flat side opposite
+  to the silkscreen outline.
+
+On the ESP32-C3 board, check that the pin printed 5V on your SuperMini lands
+on the 5V mark of the board: clones differ. See the
+[assembly notes](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/simulator/hardware/README.md#assembly-and-first-test).
+
+?> The boards pass KiCad's design rule check and match their schematics, but
+they have not been made and tested yet.
+
 ### Connecting to this board
 
 Plug the board's meter cable into the simulator's RJ12 socket, or connect

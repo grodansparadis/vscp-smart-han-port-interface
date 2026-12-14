@@ -61,6 +61,9 @@ Schematics: [ESP32-C3](../docs/images/simulator-esp32c3.svg),
 the [P1 meter simulator](../docs/simulator.md) page of the documentation, and
 are drawn by `tools/schematics.py`.
 
+Ready-made boards (KiCad schematic, PCB, parts list and Gerbers) for both
+versions are in [hardware/](hardware/README.md).
+
 A meter's P1 port is an RJ12 (6P6C) socket. The reader's cable plugs into it.
 
 | RJ12 pin | Signal | Simulator |

@@ -3,3 +3,9 @@ sdkconfig.old
 build/
 pc/p1sim-pc
 pc/test_p1sim
+
+# KiCad local files
+hardware/**/*.kicad_prl
+hardware/**/*-backups/
+hardware/**/fp-info-cache
+hardware/**/*.lck
