@@ -53,6 +53,18 @@ description of what the node does.
 
 ![](./images/telegram_data_flow.jpeg)
 
+## Live demo
+
+See the interface at work: [demo.vscp.org/power.html](https://demo.vscp.org/power.html)
+shows live data from a node on an Ellevio meter in Sweden. The node sends the
+meter readings about once a second as VSCP events, and the page receives them
+through the VSCP MQTT demo server. It shows all the meter readings as gauges
+or charts (import and export, power, voltage and current per phase, reactive
+power, energy totals) and builds the energy used per hour while the page is
+open.
+
+[![The live power meter demo at demo.vscp.org](images/demo_power.png)](https://demo.vscp.org/power.html ':target=_blank')
+
 
 
 ## Supported meters

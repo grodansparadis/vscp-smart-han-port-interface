@@ -4,6 +4,11 @@ BLE/WiFi unit to log P1 data from power meters
 
 Still at prototype stage. 
 
+**Live demo:** [demo.vscp.org/power.html](https://demo.vscp.org/power.html)
+shows live data from a node on a real meter.
+
+[![Live power meter demo](docs/images/demo_power.png)](https://demo.vscp.org/power.html)
+
 ## Building the firmware
 
 The application source and ESP-IDF project are in [firmware/](firmware/).

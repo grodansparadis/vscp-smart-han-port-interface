@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261214 | akhe | Start page: live demo at demo.vscp.org with a picture; link from the Power meter page |
 | 261214 | akhe | Clicking a schematic or diagram opens the full-size picture in a new tab (was a 404 page) |
 | 261213 | akhe | Schematic rev D: repeater output optional, its parts DNP by default |
 | 261213 | akhe | New page: P1 meter simulator (ESP32-C3 and PC with a USB to TTL adapter), with schematics |

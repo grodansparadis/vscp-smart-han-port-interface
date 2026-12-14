@@ -3,6 +3,11 @@
 Open **Power Meter** from the main menu (`/power`). The page works without an
 internet connection: everything it needs is served by the node.
 
+?> To see readings from a real meter without a node of your own, open the
+[live demo](https://demo.vscp.org/power.html ':target=_blank'). It shows the
+data of a node on a Swedish meter, received through MQTT. See
+[Live demo](README.md#live-demo).
+
 ## Summary tiles
 
 | Tile | Shows |
