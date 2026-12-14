@@ -42,7 +42,7 @@ from the alarm byte that the reset belongs to this alarm.
 
 This is what happens during ten minutes with an EV charger starting at 2:00:
 
-[![Alarm and Alarm reset events on the L1 current](images/alarm-timeline.svg)](images/alarm-timeline.svg)
+[![Alarm and Alarm reset events on the L1 current](images/alarm-timeline.svg)](images/alarm-timeline.svg ':ignore :target=_blank')
 
 | Time | L1 current | Event sent | Class, type | GUID | Data |
 | ---- | ---------- | ---------- | ----------- | ---- | ---- |
@@ -153,7 +153,7 @@ happens, and turns them back on when there is room again. It sends
 **CLASS1.CONTROL TurnOff / TurnOn** events by **multicast**, so every device
 on the local network gets them at once.
 
-[![Load shedding with multicast](images/load-shedding.svg)](images/load-shedding.svg)
+[![Load shedding with multicast](images/load-shedding.svg)](images/load-shedding.svg ':ignore :target=_blank')
 
 Why multicast:
 
@@ -232,7 +232,7 @@ first event, or was restarted, still turns off:
 
 This is what happens on the network:
 
-[![Load shedding sequence](images/load-shedding-flow.svg)](images/load-shedding-flow.svg)
+[![Load shedding sequence](images/load-shedding-flow.svg)](images/load-shedding-flow.svg ':ignore :target=_blank')
 
 1. The meter sends a telegram every 1–10 s. The node takes the highest phase
    current.

@@ -57,7 +57,7 @@ HAN/P1 port only sends readings; the node can't talk back to it.
 
 ## What is protected, and what isn't
 
-[![Which connections are hidden from others on your network](images/security-overview.svg)](images/security-overview.svg)
+[![Which connections are hidden from others on your network](images/security-overview.svg)](images/security-overview.svg ':ignore :target=_blank')
 
 "Readable" below means: **another device on the same network** (a hacked
 smart TV, a guest's phone, someone on your WiFi) could read it by listening.

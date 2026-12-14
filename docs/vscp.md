@@ -15,7 +15,7 @@ these events, and each device decides on its own what to do with them.
 
 Everything in VSCP is an event. An event has a few fixed parts:
 
-[![Anatomy of a VSCP event](images/vscp-event.svg)](images/vscp-event.svg)
+[![Anatomy of a VSCP event](images/vscp-event.svg)](images/vscp-event.svg ':ignore :target=_blank')
 
 | Part | Meaning |
 | ---- | ------- |
@@ -87,7 +87,7 @@ The event is the same on every network. VSCP defines how events travel over
 CAN, RS-485, TCP/IP, UDP, multicast, MQTT, websockets and more. This node
 sends every event on every transport you enable:
 
-[![The HAN port interface in a VSCP system](images/vscp-system.svg)](images/vscp-system.svg)
+[![The HAN port interface in a VSCP system](images/vscp-system.svg)](images/vscp-system.svg ':ignore :target=_blank')
 
 | Transport | Typical use |
 | --------- | ----------- |

@@ -18,7 +18,7 @@ example at JLCPCB.
 
 ## Schematic
 
-[![Schematic, revision D](images/schema_rev_d.png)](images/schema_rev_d.png)
+[![Schematic, revision D](images/schema_rev_d.png)](images/schema_rev_d.png ':ignore :target=_blank')
 
 *Schematic of revision D. Click to enlarge, or open the
 [PDF](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/kicad/schema_rev_d.pdf)

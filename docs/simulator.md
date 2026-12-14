@@ -56,7 +56,7 @@ gets about the same limit as from a real P1 port.
 
 ### With a USB to TTL serial adapter
 
-[![P1 meter simulator with a USB to TTL serial adapter](images/simulator-usb-ttl.svg)](images/simulator-usb-ttl.svg)
+[![P1 meter simulator with a USB to TTL serial adapter](images/simulator-usb-ttl.svg)](images/simulator-usb-ttl.svg ':ignore :target=_blank')
 
 The part in the dashed box is only needed to simulate the data request: the
 reader's REQ line switches Q2, which pulls the adapter's CTS low. Run the
@@ -65,7 +65,7 @@ program with `-c` to send only while CTS is active. This board ties REQ to its
 
 ### With an ESP32-C3
 
-[![P1 meter simulator with an ESP32-C3](images/simulator-esp32c3.svg)](images/simulator-esp32c3.svg)
+[![P1 meter simulator with an ESP32-C3](images/simulator-esp32c3.svg)](images/simulator-esp32c3.svg ':ignore :target=_blank')
 
 For the data request, R3 and R4 divide the reader's 5 V REQ down to 3.3 V for
 GPIO6. Set **Data request input GPIO** to 6 in menuconfig.
