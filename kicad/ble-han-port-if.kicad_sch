@@ -3493,7 +3493,7 @@
 		)
 		(uuid "0e41d6ca-36eb-4d7d-b788-9a721b2a4819")
 	)
-	(text "Repeater output (rev D)\nTo a second P1 device. Firmware: repeat-gpio 10,\nrepeat-invert off. JP1 open = no +5V to the device."
+	(text "Repeater output (rev D, optional)\nTo a second P1 device. Not fitted by default (DNP):\nfit Q2, R11, R12, J6 (and JP1) to use it.\nFirmware: repeat-gpio 10, repeat-invert off.\nJP1 open = no +5V to the device."
 		(exclude_from_sim no)
 		(at 182.88 111.76 0)
 		(effects
@@ -5759,7 +5759,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "19a1af6a-b4a8-4ffd-ad20-183d808034ce")
 		(property "Reference" "JP1"
@@ -6709,7 +6709,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "35cae23c-3967-4241-bdc5-94766c0e44b9")
 		(property "Reference" "R11"
 			(at 195.58 137.16 90)
@@ -6865,7 +6865,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "3d6a0271-79d7-44d4-8b12-e061060b9fb7")
 		(property "Reference" "J6"
@@ -7914,7 +7914,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "7c654a1e-c9f5-4b70-a4e0-bd6da8435679")
 		(property "Reference" "Q2"
@@ -8260,7 +8260,7 @@
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(uuid "8b7ff329-bb2a-46eb-bad3-0c33999f4dce")
 		(property "Reference" "R12"
 			(at 189.459 130.912 0)

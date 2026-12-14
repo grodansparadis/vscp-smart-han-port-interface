@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261213 | akhe | Schematic rev D: repeater output optional, its parts DNP by default |
 | 261213 | akhe | New page: P1 meter simulator (ESP32-C3 and PC with a USB to TTL adapter), with schematics |
 | 261213 | akhe | Saving the WiFi page reconnects with changed network and IP settings |
 | 261213 | akhe | WiFi transmit power and radio start delay can be set on the WiFi page, `event-gap` in the P1 parser configuration |
