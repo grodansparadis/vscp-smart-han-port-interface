@@ -7,6 +7,10 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+## v0.0.1 - 2026-12-15
+
+First release. Firmware version 0.0.1.618.
+
 - Fix: Configuration → Outgoing event filters hung (`/cfgtxfilters?` from the menu button didn't match); unknown pages now get 404 instead of no answer
 - Fix: encrypted UDP/multicast/ws1 frames failed on the ESP32 because vscp-firmware's `getRandomIV()` reads `/dev/urandom`; fixed in vscp-firmware v26.12.6 (hardware RNG), now pinned to that release. mbedTLS dynamic buffers on, so web pages still load while a TLS session is open
 - Link client TLS: **Use TLS** on the link client page, with the server certificate checked by its SHA-256 fingerprint (default), by the public CA bundle and host name, or not at all; the status shows the server's fingerprint so it can be pinned
