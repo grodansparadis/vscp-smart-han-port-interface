@@ -261,6 +261,7 @@ page. If they match, press **Use this fingerprint** and **Save**. If the
 server later gets a new certificate, the node stops connecting until you
 save the new fingerprint.
 
+## Backup file
 
 **Configuration → Backup** saves all settings in a file. The passwords, the
 security key and the MQTT certificates in it are scrambled, so they can't

@@ -14,20 +14,46 @@
     - The copyright include is shown once, at the end, not after each page.
 
   When the page is ready (pictures loaded) window.__printReady is true.
-  docs/tools/make-pdf.mjs waits for that and prints the page to a PDF.
+  tools/make-pdf.mjs waits for that and prints the page to a PDF.
 
-  This file is part of the VSCP Smart HAN port interface documentation.
+  Settings, as attributes of the script tag (put it last in <body>):
+
+    <script src="print.js"
+      data-site="https://grodansparadis.github.io/REPO/"     the web site
+      data-repo="https://github.com/grodansparadis/REPO/blob/main/"
+      data-pdf="https://github.com/grodansparadis/REPO/releases/download/docs-latest/REPO.pdf"
+      data-title="..."      cover title (default: the docsify name)
+      data-subtitle="..."   line under the title (optional)
+      data-logo="images/logo.png"   cover picture (optional)
+    ></script>
+
+  The same file is used in all VSCP repositories with docsify docs.
   Copyright (C) 2026 Ake Hedman, the VSCP project <info@vscp.org>
   MIT license.
 */
 (function () {
   'use strict';
 
-  var SITE = 'https://grodansparadis.github.io/vscp-smart-han-port-interface/';
-  var REPO = 'https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/';
-  var TITLE = 'VSCP Smart HAN port interface';
-  var PDF = 'https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/docs-latest/vscp-smart-han-port-interface.pdf';
+  var me = document.currentScript || {};
+  var cfg = (me.dataset) || {};
+  var SITE = cfg.site || (location.origin + location.pathname.replace(/[^/]*$/, ''));
+  var REPO = cfg.repo || SITE;
+  var PDF = cfg.pdf || '';
   var LINK = 'printlink:'; // Marks rewritten links until the page is rendered
+
+  function title() {
+    return cfg.title || (window.$docsify && window.$docsify.name) || document.title || 'Manual';
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  // Page names in links: anything but /, :, #, space and ) (no folders, no
+  // other sites). Names may contain dots and commas.
+  var PAGE = '([^)/:#\\s]+?)';
 
   function isPrint(vm) {
     return vm.route && /^\/(\.\/)?print(\.md)?\/?$/.test(vm.route.path); // #/print, #/./print (sidebar)
@@ -43,7 +69,9 @@
   // Pages in sidebar order: [{ page: 'power-sensing', title: 'Power sensing' }]
   function sidebarPages(md) {
     var out = [], seen = {};
-    md.replace(/\[([^\]]+)\]\((?:\.\/)?([\w-]+)(?:\.md)?\)/g, function (m, title, page) {
+    var re = new RegExp('\\[([^\\]]+)\\]\\((?:\\.\\/)?' + PAGE + '(?:\\.md)?(?:#[^)\\s]*)?(?:\\s+[\'"][^)]*)?\\)', 'g');
+    md.replace(re, function (m, title, page) {
+      if (/\.(png|jpe?g|gif|svg|pdf|zip|html?)$/i.test(page)) return m;
       if (!seen[page] && page !== 'print') {
         seen[page] = true;
         out.push({ page: page, title: title });
@@ -70,10 +98,19 @@
   }
 
   // Rewrite one page's markdown for the combined page
-  function preparePage(md, page, known, vars) {
+  function preparePage(md, page, known, vars, missing) {
     md = setVars(md, vars);
     // The copyright include goes once at the end
-    md = md.replace(/^\[[^\]]*\]\(\.?\/?bottom-copyright\.md\s+':include'\)\s*$/gm, '');
+    md = md.replace(/^\[[^\]]*\]\(\.?\/?bottom[-_]copyright\.md\s+':include'\)\s*$/gm, '');
+    // Includes of files that don't exist (docsify never finishes the page)
+    md = md.replace(/^.*\]\(([^)\s]+)\s+[':"]+include[^)]*\).*$/gm, function (m, file) {
+      return missing[file.replace(/^\.\//, '')] ? '' : m;
+    });
+    // Headings with their own id (## Title :id=name): keep the name for the
+    // links, docsify itself would drop it in favour of a global one
+    md = md.replace(/^(#{1,6}[ \t].*?)[ \t]+:id=([^\s]+)[ \t]*$/gm, function (m, h, id) {
+      return h + ' <span class="print-id" data-id="' + id.replace(/"/g, '') + '"></span>';
+    });
     // Text before the page's first heading is web-only (version line, links)
     var h1 = md.search(/^# /m);
     if (h1 > 0) md = md.slice(h1);
@@ -83,7 +120,7 @@
     for (var i = 0; i < parts.length; i += 2) {
       parts[i] = parts[i]
         // page.md, page.md#anchor, ./page, README
-        .replace(/\]\((?:\.\/)?([\w-]+)(?:\.md)?(?:#([^)\s]*))?(\s+(?:'[^']*'|"[^"]*"))?\)/g,
+        .replace(new RegExp('\\]\\((?:\\.\\/)?' + PAGE + '(?:\\.md)?(?:#([^)\\s]*))?(\\s+(?:\'[^\']*\'|"[^"]*"))?\\)', 'g'),
           function (m, target, anchor, title) {
             if (!known[target]) return m;
             return '](' + LINK + 'p-' + target + (anchor ? '--' + anchor : '') + ')';
@@ -101,29 +138,63 @@
   function build(vm) {
     var vars;
     return Promise.all([get('_sidebar.md'), get('variables.xml').catch(function () { return ''; }),
-                        get('bottom-copyright.md').catch(function () { return ''; })])
+                        get('bottom-copyright.md').catch(function () { return get('bottom_copyright.md'); })
+                          .catch(function () { return ''; })])
       .then(function (r) {
         var pages = sidebarPages(r[0]);
         var known = {};
         pages.forEach(function (p) { known[p.page] = true; });
         vars = variables(r[1]);
         var footer = setVars(r[2], vars);
-        return Promise.all(pages.map(function (p) { return get(p.page + '.md'); })).then(function (mds) {
+        // A page the sidebar lists but that doesn't exist is left out
+        return Promise.all(pages.map(function (p) {
+          return get(p.page + '.md').catch(function () {
+            console.warn('print: no page ' + p.page + '.md (listed in _sidebar.md)');
+            return null;
+          });
+        })).then(function (mds) {
+          pages = pages.filter(function (p, i) {
+            if (mds[i] === null) delete known[p.page];
+            return mds[i] !== null;
+          });
+          mds = mds.filter(function (md) { return md !== null; });
+          // Files the pages include: find the ones that don't exist
+          var files = {};
+          mds.forEach(function (md) {
+            md.replace(/\]\(([^)\s]+)\s+[':"]+include/g, function (m, f) {
+              f = f.replace(/^\.\//, '');
+              if (!/^([a-z]+:|\/\/)/i.test(f) && !/^bottom[-_]copyright\.md$/.test(f)) files[f] = true;
+              return m;
+            });
+          });
+          var missing = {};
+          return Promise.all(Object.keys(files).map(function (f) {
+            return fetch(f, { method: 'HEAD', cache: 'no-cache' }).then(function (r) {
+              if (!r.ok) throw new Error();
+            }).catch(function () {
+              console.warn('print: included file ' + f + ' does not exist; left out');
+              missing[f] = true;
+            });
+          })).then(function () { return { mds: mds, missing: missing }; });
+        }).then(function (got) {
+          var mds = got.mds, missing = got.missing;
           var now = new Date();
+          var version = vars['document-version'] || vars['version'] || '';
           var cover =
             '<div class="print-cover">\n' +
-            '<img src="images/logo_400.png" alt="VSCP logo">\n' +
-            '<p class="print-cover-title">' + TITLE + '</p>\n' +
-            '<p class="print-cover-sub">Manual. Read your electricity meter\'s HAN/P1 port and publish it with VSCP.</p>\n' +
-            '<p class="print-cover-meta">Document version ' + (vars['document-version'] || '') +
-            '<br>Printed ' + now.toISOString().slice(0, 10) +
+            (cfg.logo ? '<img src="' + esc(cfg.logo) + '" alt="Logo">\n' : '') +
+            '<p class="print-cover-title">' + esc(title()) + '</p>\n' +
+            (cfg.subtitle ? '<p class="print-cover-sub">' + esc(cfg.subtitle) + '</p>\n' : '') +
+            '<p class="print-cover-meta">' + (version ? 'Document version ' + esc(version) + '<br>' : '') +
+            'Printed ' + now.toISOString().slice(0, 10) +
             '<br>Latest version: <a href="' + SITE + '">' + SITE.replace(/^https:\/\//, '').replace(/\/$/, '') + '</a></p>\n' +
             '</div>\n\n' +
             '<div class="print-hint">This is the whole manual on one page. Use the browser\'s Print command ' +
-            '(Ctrl+P) and choose <i>Save as PDF</i>, or download the ready-made ' +
-            '<a href="' + PDF + '" target="_blank">PDF manual</a>.</div>\n\n' +
+            '(Ctrl+P) and choose <i>Save as PDF</i>' +
+            (PDF ? ', or download the ready-made <a href="' + esc(PDF) + '" target="_blank">PDF manual</a>' : '') +
+            '.</div>\n\n' +
             '<div class="print-toc-page"><p class="print-toc-title">Contents</p><div id="print-toc"></div></div>\n';
-          var body = pages.map(function (p, i) { return preparePage(mds[i], p.page, known, vars); }).join('\n');
+          var body = pages.map(function (p, i) { return preparePage(mds[i], p.page, known, vars, missing); }).join('\n');
           return cover + body + '\n\n<div class="print-end">\n\n' + footer + '\n\n</div>\n';
         });
       });
@@ -156,7 +227,8 @@
     if (!root) return;
     var sl = slugger(), page = '', toc = [], chapter = null;
 
-    Array.prototype.forEach.call(root.querySelectorAll('.print-chapter, h1, h2, h3, h4, h5, h6'), function (el) {
+    var sel = '.print-chapter, h1, h2, h3, h4, h5, h6, a[name], [id]';
+    Array.prototype.forEach.call(root.querySelectorAll(sel), function (el) {
       if (el.classList.contains('print-chapter')) {
         page = el.dataset.page;
         sl.clear();
@@ -164,8 +236,17 @@
         return;
       }
       if (!page) return;
+      if (!/^H[1-6]$/.test(el.tagName)) {
+        // HTML anchors (<a name="x">, <span id="x">, jsdoc output): the
+        // links to them get the same page prefix as the headings
+        var name = el.getAttribute('name') || el.id;
+        if (name && name.indexOf('p-') !== 0) el.id = 'p-' + page + '--' + name;
+        return;
+      }
       var text = el.textContent;
-      var id = 'p-' + page + '--' + sl.slug(text);
+      var own = el.querySelector('.print-id');
+      var auto = sl.slug(text);
+      var id = 'p-' + page + '--' + (own ? own.dataset.id : auto);
       el.id = id;
       var a = el.querySelector('a.anchor');
       if (a) {
@@ -255,7 +336,9 @@
         return;
       }
       window.__printReady = false;
+      window.__printError = '';
       build(vm).then(next, function (e) {
+        window.__printError = e.message; // make-pdf.mjs stops with this
         next('# Print view\n\nCould not build the print view: ' + e.message);
       });
     });
