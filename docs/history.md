@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261215 | akhe | Alarms on a zero value, for example a blown fuse: P1 alarm `op` `">="` and `"<="`; power sensing rules can watch voltage, the lowest phase, and raise the alarm at or under a limit |
 | 261214 | akhe | P1 meter simulator: KiCad schematics and PCBs for a USB to TTL board and an ESP32-C3 SuperMini board |
 | 261214 | akhe | The five new illustrations made smaller (1400 px wide, about 100 KB each instead of 1.2–1.7 MB) so the pages load faster |
 | 261214 | akhe | Start page: live demo at demo.vscp.org with a picture; link from the Power meter page |

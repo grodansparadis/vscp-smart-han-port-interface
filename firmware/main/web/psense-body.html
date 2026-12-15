@@ -13,8 +13,8 @@
 .ps-stat span{display:block;font-size:.78rem;color:#9eb4b8}
 .ps-stat b{display:block;margin-top:2px;font-size:1.1rem;font-variant-numeric:tabular-nums}
 .ps-stat small{margin-top:4px;font-size:.78rem;color:#9eb4b8}
-.ps-stat[data-state=over]{border-color:#d96a60}
-.ps-stat[data-state=over] b{color:#f2a39b}
+.ps-stat[data-alarm]{border-color:#d96a60}
+.ps-stat[data-alarm] b{color:#f2a39b}
 .ps-stat[data-off]{opacity:.55}
 .ps-rule legend input{width:auto;margin:0 8px 0 0}
 .ps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 10px}
@@ -23,6 +23,7 @@
 .ps-edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 .ps-edge{padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(144,210,220,.10)}
 .ps-edge h5{margin:0 0 6px;color:#f7c66b;font-size:.95rem}
+.ps-edge h5 small{color:#9eb4b8;font-weight:400}
 .ps-edge .ps-check{display:flex;align-items:center;margin:4px 0 2px;color:#edf6f7;font-size:.88rem}
 .ps-edge .ps-check input{margin:0 8px 0 0}
 .ps-btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
@@ -65,10 +66,14 @@
   <p class="ps-msg" id="ps-msg" role="status"></p>
   <details class="ps-help">
     <summary>How the rules work</summary>
-    <p>Each rule watches the current on one phase (or the highest of the three) as reported by the meter.
-      When the current has been <b>over</b> the over limit for the over time, the rule goes to the
-      <b>over</b> state and its over actions are taken. When it then has been <b>at or under</b> the under
-      limit for the under time, it goes back to <b>normal</b> and its under actions are taken.
+    <p>Each rule watches the current or voltage on one phase (or the highest or lowest of the three) as
+      reported by the meter. With <i>Alarm when</i> set to <b>over</b>: when the value has been <b>over</b>
+      the over limit for the over time, the rule goes to the <b>over</b> state and its over actions are
+      taken. When it then has been <b>at or under</b> the under limit for the under time, it goes back to
+      <b>normal</b> and its under actions are taken.
+      With <b>under</b> it is the other way round: at or under the under limit raises the alarm, over the
+      over limit ends it. An under limit of <code>0</code> catches a reading of exactly zero, for example
+      a phase whose fuse has blown (watch the voltage for that: the current is also zero when nothing is on).
       Set the under limit lower than the over limit for hysteresis.</p>
     <p>Readings arrive with each telegram (every 10 s on most Swedish meters, every second on DSMR 5),
       so times are only as exact as that. No timing is done while there is no valid reading.</p>
@@ -76,8 +81,8 @@
       enabled transports. The defaults are CLASS1.ALARM <code>1</code>, Alarm <code>2</code> (over) and
       Alarm reset <code>13</code> (under), data = alarm byte, zone, subzone.
       Data is written as bytes separated by commas, decimal or <code>0x</code> hex.
-      With <i>Repeat the event while over</i> the over event is sent again every given number of seconds
-      (1 = every second) for as long as the rule is over. It stops when the rule goes back to normal.</p>
+      With <i>Repeat the event while in alarm</i> the alarm event is sent again every given number of seconds
+      (1 = every second) for as long as the alarm lasts. It stops when the rule goes back to normal.</p>
     <p><b>Modbus</b>: writes one holding register (value -32768..65535) or coil (value 0 or 1) on the
       Modbus TCP server set above. With <i>Single</i> the write uses function 6 (register) or 5 (coil),
       with <i>Multiple</i> function 16 or 15. The register is the 0-based protocol address:
@@ -92,13 +97,17 @@
       <div><label>Name<input data-k="name" maxlength="31" /></label></div>
       <div><label>Phase<select data-k="phase">
         <option value="L1">L1</option><option value="L2">L2</option><option value="L3">L3</option>
-        <option value="max">Highest of L1-L3</option></select></label></div>
+        <option value="max">Highest of L1-L3</option><option value="min">Lowest of L1-L3</option></select></label></div>
+      <div><label>Measure<select data-k="measure">
+        <option value="current">Current (A)</option><option value="voltage">Voltage (V)</option></select></label></div>
+      <div><label>Alarm when<select data-k="alarm">
+        <option value="over">over the limit</option><option value="under">at or under the limit</option></select></label></div>
     </div>
     <div class="ps-edges">
       <div class="ps-edge" data-edge="over">
-        <h5>Over</h5>
+        <h5>Over <small data-k="role"></small></h5>
         <div class="ps-grid">
-          <div><label>Current over (A)<input data-k="limit" type="number" min="0" step="0.1" /></label></div>
+          <div><label><span data-k="what">Current over (A)</span><input data-k="limit" type="number" min="0" step="0.1" /></label></div>
           <div><label>for at least (s)<input data-k="time" type="number" min="0" max="86400" /></label></div>
         </div>
         <label class="ps-check"><input type="checkbox" data-k="ev-enable" />Send VSCP event</label>
@@ -107,9 +116,11 @@
           <div><label>Type<input data-k="ev-type" type="number" min="0" max="65535" /></label></div>
           <div><label>Data<input data-k="ev-data" placeholder="1,0,0" /></label></div>
         </div>
-        <label class="ps-check"><input type="checkbox" data-k="ev-repeat" />Repeat the event while over</label>
-        <div class="ps-grid">
-          <div><label>every (s)<input data-k="ev-repeat-s" type="number" min="1" max="3600" /></label></div>
+        <div data-k="repeat-box">
+          <label class="ps-check"><input type="checkbox" data-k="ev-repeat" />Repeat the event while in alarm</label>
+          <div class="ps-grid">
+            <div><label>every (s)<input data-k="ev-repeat-s" type="number" min="1" max="3600" /></label></div>
+          </div>
         </div>
         <label class="ps-check"><input type="checkbox" data-k="wr-enable" />Write Modbus register</label>
         <div class="ps-grid">
@@ -121,9 +132,9 @@
         </div>
       </div>
       <div class="ps-edge" data-edge="under">
-        <h5>Under</h5>
+        <h5>Under <small data-k="role"></small></h5>
         <div class="ps-grid">
-          <div><label>Current at or under (A)<input data-k="limit" type="number" min="0" step="0.1" /></label></div>
+          <div><label><span data-k="what">Current at or under (A)</span><input data-k="limit" type="number" min="0" step="0.1" /></label></div>
           <div><label>for at least (s)<input data-k="time" type="number" min="0" max="86400" /></label></div>
         </div>
         <label class="ps-check"><input type="checkbox" data-k="ev-enable" />Send VSCP event</label>
@@ -131,6 +142,12 @@
           <div><label>Class<input data-k="ev-class" type="number" min="0" max="65535" /></label></div>
           <div><label>Type<input data-k="ev-type" type="number" min="0" max="65535" /></label></div>
           <div><label>Data<input data-k="ev-data" placeholder="1,0,0" /></label></div>
+        </div>
+        <div data-k="repeat-box">
+          <label class="ps-check"><input type="checkbox" data-k="ev-repeat" />Repeat the event while in alarm</label>
+          <div class="ps-grid">
+            <div><label>every (s)<input data-k="ev-repeat-s" type="number" min="1" max="3600" /></label></div>
+          </div>
         </div>
         <label class="ps-check"><input type="checkbox" data-k="wr-enable" />Write Modbus register</label>
         <div class="ps-grid">
@@ -177,6 +194,18 @@
     $('ps-add').disabled = box.children.length >= MAX_RULES;
   }
 
+  /* Labels and the repeat option follow the Measure and Alarm when settings */
+  function updateRule(f) {
+    var volt = q(f, 'measure').value === 'voltage', under = q(f, 'alarm').value === 'under';
+    var name = volt ? 'Voltage' : 'Current', unit = volt ? ' (V)' : ' (A)';
+    ['over', 'under'].forEach(function (k) {
+      var el = f.querySelector('[data-edge=' + k + ']'), isAlarm = (k === 'under') === under;
+      q(el, 'what').textContent = name + (k === 'over' ? ' over' : ' at or under') + unit;
+      q(el, 'role').textContent = isAlarm ? '— raises the alarm' : '— back to normal';
+      q(el, 'repeat-box').hidden = !isAlarm;
+    });
+  }
+
   function fillEdge(el, e, defType) {
     e = e || {};
     var ev = e.event || {}, wr = e.write || {};
@@ -202,8 +231,13 @@
     q(f, 'enable').checked = r.enable !== false;
     q(f, 'name').value = r.name || '';
     q(f, 'phase').value = r.phase || 'L1';
-    fillEdge(f.querySelector('[data-edge=over]'), r.over, 2);
-    fillEdge(f.querySelector('[data-edge=under]'), r.under, 13);
+    q(f, 'measure').value = r.measure === 'voltage' ? 'voltage' : 'current';
+    q(f, 'alarm').value = r.alarm === 'under' ? 'under' : 'over';
+    var under = q(f, 'alarm').value === 'under';
+    fillEdge(f.querySelector('[data-edge=over]'), r.over, under ? 13 : 2);
+    fillEdge(f.querySelector('[data-edge=under]'), r.under, under ? 2 : 13);
+    q(f, 'measure').onchange = q(f, 'alarm').onchange = function () { updateRule(f); };
+    updateRule(f);
     q(f, 'name').oninput = renumber;
     q(f, 'remove').onclick = function () { f.remove(); renumber(); };
     Array.prototype.forEach.call(f.querySelectorAll('[data-k=wr-test]'), function (b) {
@@ -215,7 +249,7 @@
 
   function readRepeat(el, where) {
     var rp = q(el, 'ev-repeat');
-    if (!rp || !rp.checked) return 0;
+    if (!rp || !rp.checked || q(el, 'repeat-box').hidden) return 0;
     var n = num(q(el, 'ev-repeat-s'), where + ' repeat interval');
     if (!Number.isInteger(n) || n < 1 || n > 3600) throw new Error(where + ' repeat interval must be 1..3600 s');
     return n;
@@ -249,6 +283,7 @@
       var w = 'Rule ' + (i + 1) + ': ';
       try {
         return { enable: q(f, 'enable').checked, name: q(f, 'name').value.trim(), phase: q(f, 'phase').value,
+                 measure: q(f, 'measure').value, alarm: q(f, 'alarm').value,
                  over: readEdge(f.querySelector('[data-edge=over]'), 'over'),
                  under: readEdge(f.querySelector('[data-edge=under]'), 'under') };
       } catch (e) { throw new Error(w + e.message); }
@@ -312,12 +347,14 @@
         sm = document.createElement('small');
     d.className = 'ps-stat';
     d.dataset.state = r.state;
+    if (r.state !== 'normal') d.setAttribute('data-alarm', '');
     if (!r.enable) d.setAttribute('data-off', '');
-    s.textContent = (r.name || 'Rule ' + (i + 1)) + ' · ' + r.phase;
-    b.textContent = (r.value == null ? '—' : r.value.toFixed(2) + ' A') + ' · ' + (r.enable ? r.state : 'disabled');
+    s.textContent = (r.name || 'Rule ' + (i + 1)) + ' · ' + r.phase + (r.measure === 'voltage' ? ' voltage' : '');
+    b.textContent = (r.value == null ? '—' : r.value.toFixed(2) + ' ' + (r.unit || 'A')) + ' · ' +
+                    (r.enable ? r.state : 'disabled');
     var lines = [];
     if (r.pending) lines.push(r.pending + ' in ' + Math.max(0, r['need-s'] - r['pending-s']) + ' s');
-    if (r.repeats) lines.push('over event repeated ' + r.repeats + '×');
+    if (r.repeats) lines.push('alarm event repeated ' + r.repeats + '×');
     lines.push('over ' + r['over-count'] + '× · under ' + r['under-count'] + '×' +
                (r['last-ago'] >= 0 ? ' · last ' + r['last-ago'] + ' s ago' : ''));
     if (r.modbus) lines.push('Modbus ' + r.modbus);

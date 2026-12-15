@@ -107,7 +107,7 @@ typedef struct {
 typedef struct {
   bool on; // true: "on" alarm (ALARM), false: "off" alarm (ALARM RESET)
   char variable[HAN_STORE_MAX];
-  char op; // '>' or '<'
+  char op; // '>', '<', 'G' (>=) or 'L' (<=)
   double value;
   bool oneshot;
   uint8_t alarm_byte;
@@ -392,8 +392,14 @@ parse_alarm(const cJSON *j, han_alarm_t *al, const han_config_t *cfg, char *err,
   else if ((0 == strcmp(str, "<")) || (0 == strcasecmp(str, "lt"))) {
     al->op = '<';
   }
+  else if ((0 == strcmp(str, ">=")) || (0 == strcasecmp(str, "ge"))) {
+    al->op = 'G';
+  }
+  else if ((0 == strcmp(str, "<=")) || (0 == strcasecmp(str, "le"))) {
+    al->op = 'L';
+  }
   else {
-    snprintf(err, n, "%s: \"op\" must be \">\" or \"<\"", where);
+    snprintf(err, n, "%s: \"op\" must be \">\", \">=\", \"<\" or \"<=\"", where);
     return false;
   }
 
@@ -415,6 +421,51 @@ parse_alarm(const cJSON *j, han_alarm_t *al, const han_config_t *cfg, char *err,
 
   return get_u8(j, "alarm-byte", &al->alarm_byte, 0, err, n, where) &&
          get_u8(j, "zone", &al->zone, 0, err, n, where) && get_u8(j, "subzone", &al->subzone, 0, err, n, where);
+}
+
+// true for ">" and ">=" (alarm on high values)
+static bool
+op_high(char op)
+{
+  return ('>' == op) || ('G' == op);
+}
+
+// true for ">=" and "<=" (the limit itself is included)
+static bool
+op_inclusive(char op)
+{
+  return ('G' == op) || ('L' == op);
+}
+
+static const char *
+op_text(char op)
+{
+  switch (op) {
+    case 'G':
+      return ">=";
+    case 'L':
+      return "<=";
+    case '<':
+      return "<";
+    default:
+      return ">";
+  }
+}
+
+// Condition of an alarm for a value
+static bool
+op_true(char op, double value, double limit)
+{
+  switch (op) {
+    case 'G':
+      return value >= limit;
+    case 'L':
+      return value <= limit;
+    case '<':
+      return value < limit;
+    default:
+      return value > limit;
+  }
 }
 
 // Pair each "on" alarm with an "off" alarm on the same variable and alarm
@@ -440,14 +491,19 @@ pair_alarms(han_config_t *cfg, char *err, size_t n)
         continue;
       }
       const char *problem = NULL;
-      if (off->op == on->op) {
+      bool high = op_high(on->op);
+      if (op_high(off->op) == high) {
         problem = "need opposite \"op\"";
       }
       // The "off" limit must be on the normal side of the "on" limit,
-      // or both conditions could be true at once
-      else if (('>' == on->op) ? (off->value > on->value) : (off->value < on->value)) {
-        problem = ('>' == on->op) ? "the \"off\" value must not be above the \"on\" value"
-                                  : "the \"off\" value must not be below the \"on\" value";
+      // or both conditions could be true at once. Equal limits are fine
+      // unless both include the limit (">=" with "<=").
+      else if (high ? (off->value > on->value) : (off->value < on->value)) {
+        problem = high ? "the \"off\" value must not be above the \"on\" value"
+                       : "the \"off\" value must not be below the \"on\" value";
+      }
+      else if ((off->value == on->value) && op_inclusive(on->op) && op_inclusive(off->op)) {
+        problem = "\">=\" and \"<=\" with the same value are both true at that value";
       }
       if (NULL != problem) {
         if (ok && (NULL != err)) {
@@ -896,7 +952,7 @@ check_alarms(han_config_t *cfg, const han_item_t *it, double value)
       continue;
     }
 
-    bool cond = ('>' == al->op) ? (value > al->value) : (value < al->value);
+    bool cond = op_true(al->op, value, al->value);
     if (!cond) {
       al->active = false; // Re-arm
       continue;
@@ -921,7 +977,13 @@ check_alarms(han_config_t *cfg, const han_item_t *it, double value)
     ev.sizeData = sizeof(data);
     ev.pdata    = data;
     send_event(&ev);
-    ESP_LOGI(TAG, "Alarm %s: %s %.3f %c %.3f", al->on ? "on" : "off", al->variable, value, al->op, al->value);
+    ESP_LOGI(TAG,
+             "Alarm %s: %s %.3f %s %.3f",
+             al->on ? "on" : "off",
+             al->variable,
+             value,
+             op_text(al->op),
+             al->value);
   }
 }
 

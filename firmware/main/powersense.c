@@ -3,8 +3,8 @@
 
   VSCP Smart meter i/f (VSCP-SMP1)
 
-  Power sensing: phase current limits with VSCP events and Modbus TCP
-  register writes. See powersense.h.
+  Power sensing: phase current and voltage limits with VSCP events and
+  Modbus TCP register writes. See powersense.h.
 
   This file is part of the VSCP (https://www.vscp.org)
 
@@ -68,6 +68,9 @@
 #define MODBUS_TIMEOUT_MS  3000
 #define TIME_VALID_S       1700000000LL
 #define PHASE_MAX          3 // "max": highest of L1, L2, L3
+#define PHASE_MIN          4 // "min": lowest of L1, L2, L3
+#define MEASURE_CURRENT    0
+#define MEASURE_VOLTAGE    1
 
 extern node_persistent_config_t g_persistent;
 
@@ -104,7 +107,7 @@ typedef struct {
   uint16_t vtype;
   uint8_t ndata;
   uint8_t data[PSENSE_MAX_DATA];
-  uint16_t repeat_s; // Over event only: resend every repeat_s seconds while OVER, 0 = once
+  uint16_t repeat_s; // Alarm event only: resend every repeat_s seconds while in alarm, 0 = once
 } ps_event_t;
 
 typedef struct {
@@ -115,7 +118,7 @@ typedef struct {
 } ps_write_t;
 
 typedef struct {
-  double limit;    // A
+  double limit;    // A or V
   uint32_t time_s; // Seconds the limit must be passed
   ps_event_t event;
   ps_write_t write;
@@ -132,9 +135,11 @@ typedef struct {
 typedef struct {
   bool enable;
   char name[PSENSE_NAME_MAX];
-  int phase; // 0..2 = L1..L3, PHASE_MAX = highest
-  ps_edge_t over;
-  ps_edge_t under;
+  int phase;        // 0..2 = L1..L3, PHASE_MAX = highest, PHASE_MIN = lowest
+  int measure;      // MEASURE_CURRENT or MEASURE_VOLTAGE
+  bool alarm_under; // false: "over" raises the alarm and "under" ends it. true: the other way round
+  ps_edge_t over;   // Value above over.limit
+  ps_edge_t under;  // Value at or below under.limit
 } ps_rule_t;
 
 typedef struct {
@@ -145,15 +150,15 @@ typedef struct {
 
 // Runtime state of a rule
 typedef struct {
-  bool over;         // State: true = OVER, false = NORMAL
+  bool alarm;        // State: true = alarm (OVER, or UNDER for alarm_under rules), false = NORMAL
   int64_t since_ms;  // When the pending condition was first seen, -1 = none
   bool have_value;
   double value;
   uint32_t over_count;
   uint32_t under_count;
   int64_t last_ms;   // Time of the last transition, -1 = none
-  int64_t sent_ms;   // Time the over event was last sent (repeat timing)
-  uint32_t repeats;  // Repeated over events sent in the current OVER period
+  int64_t sent_ms;   // Time the alarm event was last sent (repeat timing)
+  uint32_t repeats;  // Repeated alarm events sent in the current alarm period
   char modbus[PSENSE_MSG_MAX];
 } ps_state_t;
 
@@ -163,7 +168,22 @@ static uint32_t s_gen              = 0; // Incremented when a new configuration 
 static int64_t s_age_ms            = -1;
 static SemaphoreHandle_t s_mutex   = NULL;
 
-static const char *const s_phase_name[] = { "L1", "L2", "L3", "max" };
+static const char *const s_phase_name[]   = { "L1", "L2", "L3", "max", "min" };
+static const char *const s_measure_name[] = { "current", "voltage" };
+static const char *const s_measure_unit[] = { "A", "V" };
+
+// The edge that raises the alarm, and the one that ends it
+static const ps_edge_t *
+alarm_edge(const ps_rule_t *r)
+{
+  return r->alarm_under ? &r->under : &r->over;
+}
+
+static const ps_edge_t *
+normal_edge(const ps_rule_t *r)
+{
+  return r->alarm_under ? &r->over : &r->under;
+}
 
 ///////////////////////////////////////////////////////////////////////////////
 // JSON helpers
@@ -366,7 +386,7 @@ static bool
 parse_rule(const cJSON *j, ps_rule_t *r, char *err, size_t n, int index)
 {
   char where[32], sub[48];
-  char phase[8];
+  char phase[8], measure[12], alarm[8];
 
   snprintf(where, sizeof(where), "rules[%d]", index);
   memset(r, 0, sizeof(*r));
@@ -377,17 +397,36 @@ parse_rule(const cJSON *j, ps_rule_t *r, char *err, size_t n, int index)
 
   if (!get_bool(j, "enable", &r->enable, true, err, n, where) ||
       !get_str(j, "name", r->name, sizeof(r->name), "", err, n, where) ||
-      !get_str(j, "phase", phase, sizeof(phase), "L1", err, n, where)) {
+      !get_str(j, "phase", phase, sizeof(phase), "L1", err, n, where) ||
+      !get_str(j, "measure", measure, sizeof(measure), "current", err, n, where) ||
+      !get_str(j, "alarm", alarm, sizeof(alarm), "over", err, n, where)) {
     return false;
   }
   r->phase = -1;
-  for (int i = 0; i <= PHASE_MAX; i++) {
+  for (int i = 0; i <= PHASE_MIN; i++) {
     if (0 == strcasecmp(phase, s_phase_name[i])) {
       r->phase = i;
     }
   }
   if (r->phase < 0) {
-    snprintf(err, n, "%s: \"phase\" must be L1, L2, L3 or max", where);
+    snprintf(err, n, "%s: \"phase\" must be L1, L2, L3, max or min", where);
+    return false;
+  }
+  if (0 == strcasecmp(measure, "current")) {
+    r->measure = MEASURE_CURRENT;
+  }
+  else if (0 == strcasecmp(measure, "voltage")) {
+    r->measure = MEASURE_VOLTAGE;
+  }
+  else {
+    snprintf(err, n, "%s: \"measure\" must be \"current\" or \"voltage\"", where);
+    return false;
+  }
+  if (0 == strcasecmp(alarm, "under")) {
+    r->alarm_under = true;
+  }
+  else if (0 != strcasecmp(alarm, "over")) {
+    snprintf(err, n, "%s: \"alarm\" must be \"over\" or \"under\"", where);
     return false;
   }
 
@@ -401,7 +440,14 @@ parse_rule(const cJSON *j, ps_rule_t *r, char *err, size_t n, int index)
   }
 
   if (r->under.limit > r->over.limit) {
-    snprintf(err, n, "%s: the under limit (%g A) must not be above the over limit (%g A)", where, r->under.limit, r->over.limit);
+    snprintf(err,
+             n,
+             "%s: the under limit (%g %s) must not be above the over limit (%g %s)",
+             where,
+             r->under.limit,
+             s_measure_unit[r->measure],
+             r->over.limit,
+             s_measure_unit[r->measure]);
     return false;
   }
   return true;
@@ -516,21 +562,24 @@ load_stored(void)
   return json;
 }
 
-// Put a parsed configuration in use. A rule keeps its state (OVER/NORMAL and
-// counters) if the rule at the same position watches the same phase.
+// Put a parsed configuration in use. A rule keeps its state (alarm/NORMAL and
+// counters) if the rule at the same position watches the same phase and
+// quantity, with the alarm on the same side.
 static void
 apply_config(const ps_config_t *cfg)
 {
   xSemaphoreTake(s_mutex, portMAX_DELAY);
   for (int i = 0; i < PSENSE_MAX_RULES; i++) {
-    bool keep = (i < cfg->nrules) && (i < s_cfg.nrules) && (cfg->rules[i].phase == s_cfg.rules[i].phase);
+    bool keep = (i < cfg->nrules) && (i < s_cfg.nrules) && (cfg->rules[i].phase == s_cfg.rules[i].phase) &&
+                (cfg->rules[i].measure == s_cfg.rules[i].measure) &&
+                (cfg->rules[i].alarm_under == s_cfg.rules[i].alarm_under);
     if (!keep) {
       memset(&s_state[i], 0, sizeof(s_state[i]));
       s_state[i].last_ms = -1;
     }
     s_state[i].since_ms = -1; // Limits or times may have changed, start timing over
     if ((i < cfg->nrules) && !cfg->rules[i].enable) {
-      s_state[i].over = false;
+      s_state[i].alarm = false;
     }
   }
   memcpy(&s_cfg, cfg, sizeof(s_cfg));
@@ -726,9 +775,10 @@ psense_modbus_write(const char *host,
 typedef struct {
   int rule;
   uint32_t gen;
-  bool over;   // Transition into OVER (true) or back to NORMAL (false)
-  bool repeat; // Only resend the over event (no transition)
+  bool over;   // The over edge (true) or the under edge (false)
+  bool repeat; // Only resend the alarm event (no transition)
   char name[PSENSE_NAME_MAX];
+  const char *unit;
   double value;
   ps_modbus_t modbus;
   ps_edge_t edge;
@@ -770,13 +820,21 @@ run_action(const ps_action_t *a)
   const char *what = a->over ? "over" : "under";
 
   if (a->repeat) {
-    ESP_LOGD(TAG, "Rule %d (%s): repeat over event (%.2f A)", a->rule, a->name, a->value);
+    ESP_LOGD(TAG, "Rule %d (%s): repeat %s event (%.2f %s)", a->rule, a->name, what, a->value, a->unit);
     send_event(&a->edge.event);
     return;
   }
 
-  ESP_LOGI(TAG, "Rule %d (%s): %s %.2f A for %lu s (%.2f A)", a->rule, a->name, what, a->edge.limit,
-           (unsigned long) a->edge.time_s, a->value);
+  ESP_LOGI(TAG,
+           "Rule %d (%s): %s %.2f %s for %lu s (%.2f %s)",
+           a->rule,
+           a->name,
+           what,
+           a->edge.limit,
+           a->unit,
+           (unsigned long) a->edge.time_s,
+           a->value,
+           a->unit);
 
   if (a->edge.event.enable) {
     send_event(&a->edge.event);
@@ -808,18 +866,23 @@ run_action(const ps_action_t *a)
 // Sensing task
 //
 
-// Current for a phase (or the highest phase current). false if no valid reading.
+// Current or voltage for a phase, or the highest or lowest of the three
+// phases. false if no valid reading.
 static bool
-phase_current(int phase, double *value, int64_t *age_ms)
+phase_value(int measure, int phase, double *value, int64_t *age_ms)
 {
-  static const power_channel_t ch[3] = { POWER_CH_CURRENT_L1, POWER_CH_CURRENT_L2, POWER_CH_CURRENT_L3 };
+  static const power_channel_t ch[2][3] = {
+    { POWER_CH_CURRENT_L1, POWER_CH_CURRENT_L2, POWER_CH_CURRENT_L3 },
+    { POWER_CH_VOLTAGE_L1, POWER_CH_VOLTAGE_L2, POWER_CH_VOLTAGE_L3 },
+  };
   if (phase < PHASE_MAX) {
-    return power_data_get(ch[phase], value, age_ms);
+    return power_data_get(ch[measure][phase], value, age_ms);
   }
   bool any = false;
   for (int i = 0; i < 3; i++) {
     double v;
-    if (power_data_get(ch[i], &v, age_ms) && (!any || (v > *value))) {
+    if (power_data_get(ch[measure][i], &v, age_ms) &&
+        (!any || ((PHASE_MAX == phase) ? (v > *value) : (v < *value)))) {
       *value = v;
       any    = true;
     }
@@ -827,8 +890,12 @@ phase_current(int phase, double *value, int64_t *age_ms)
   return any;
 }
 
-// Time a rule's current against its limits. Returns true when the rule
+// Time a rule's reading against its limits. Returns true when the rule
 // changes state (state and counters are updated). Call with the lock held.
+//
+// The over edge is passed when the value is above over.limit, the under edge
+// when it is at or below under.limit, so an under limit of 0 catches a
+// reading of exactly zero (a blown fuse).
 static bool
 evaluate(const ps_rule_t *r, ps_state_t *s, int64_t now_ms)
 {
@@ -837,8 +904,8 @@ evaluate(const ps_rule_t *r, ps_state_t *s, int64_t now_ms)
     return false;
   }
 
-  const ps_edge_t *e = s->over ? &r->under : &r->over;
-  bool cond          = s->over ? (s->value <= e->limit) : (s->value > e->limit);
+  const ps_edge_t *e = s->alarm ? normal_edge(r) : alarm_edge(r);
+  bool cond          = (e == &r->over) ? (s->value > e->limit) : (s->value <= e->limit);
   if (!cond) {
     s->since_ms = -1;
     return false;
@@ -850,16 +917,18 @@ evaluate(const ps_rule_t *r, ps_state_t *s, int64_t now_ms)
     return false;
   }
 
-  s->over     = !s->over;
+  s->alarm    = !s->alarm;
   s->since_ms = -1;
   s->last_ms  = now_ms;
-  if (s->over) {
+  if (e == &r->over) {
     s->over_count++;
-    s->sent_ms = now_ms; // The transition sends the first over event
-    s->repeats = 0;
   }
   else {
     s->under_count++;
+  }
+  if (s->alarm) {
+    s->sent_ms = now_ms; // The transition sends the first alarm event
+    s->repeats = 0;
   }
   return true;
 }
@@ -884,20 +953,20 @@ psense_task(void *pvParameters)
       int64_t age        = -1;
       double v           = 0;
 
-      s->have_value = phase_current(r->phase, &v, &age) && (age >= 0) && (age < PSENSE_STALE_MS);
+      s->have_value = phase_value(r->measure, r->phase, &v, &age) && (age >= 0) && (age < PSENSE_STALE_MS);
       s->value      = v;
       if (age >= 0) {
         s_age_ms = age;
       }
 
-      bool was_over   = s->over;
-      bool transition = evaluate(r, s, now_ms);
+      bool transition    = evaluate(r, s, now_ms);
+      const ps_edge_t *ae = alarm_edge(r);
 
-      // While OVER, resend the over event every repeat_s seconds. This goes on
-      // without a valid reading too: the alarm is active until the rule is back
-      // to NORMAL.
-      bool repeat = !transition && r->enable && s->over && r->over.event.enable && (r->over.event.repeat_s > 0) &&
-                    ((now_ms - s->sent_ms) >= ((int64_t) r->over.event.repeat_s * 1000 - PSENSE_TICK_MS / 2));
+      // While in alarm, resend the alarm event every repeat_s seconds. This
+      // goes on without a valid reading too: the alarm is active until the
+      // rule is back to NORMAL.
+      bool repeat = !transition && r->enable && s->alarm && ae->event.enable && (ae->event.repeat_s > 0) &&
+                    ((now_ms - s->sent_ms) >= ((int64_t) ae->event.repeat_s * 1000 - PSENSE_TICK_MS / 2));
       if (!transition && !repeat) {
         continue;
       }
@@ -909,11 +978,12 @@ psense_task(void *pvParameters)
       ps_action_t *a = &actions[nactions++];
       a->rule        = i;
       a->gen         = s_gen;
-      a->over        = transition ? !was_over : true;
+      a->edge        = s->alarm ? *ae : *normal_edge(r); // State after the transition
+      a->over        = (s->alarm != r->alarm_under);    // Alarm of an over rule, or end of an under rule
       a->repeat      = repeat;
       a->value       = v;
+      a->unit        = s_measure_unit[r->measure];
       a->modbus      = s_cfg.modbus;
-      a->edge        = a->over ? r->over : r->under;
       strcpy(a->name, r->name);
     }
     xSemaphoreGive(s_mutex);
@@ -1004,24 +1074,28 @@ psense_status_json(void)
     cJSON_AddStringToObject(o, "name", r->name);
     cJSON_AddBoolToObject(o, "enable", r->enable);
     cJSON_AddStringToObject(o, "phase", s_phase_name[r->phase]);
+    cJSON_AddStringToObject(o, "measure", s_measure_name[r->measure]);
+    cJSON_AddStringToObject(o, "unit", s_measure_unit[r->measure]);
+    cJSON_AddStringToObject(o, "alarm", r->alarm_under ? "under" : "over");
     if (s->have_value) {
       cJSON_AddNumberToObject(o, "value", round(s->value * 1000.0) / 1000.0);
     }
     else {
       cJSON_AddNullToObject(o, "value");
     }
-    cJSON_AddStringToObject(o, "state", s->over ? "over" : "normal");
+    const ps_edge_t *pe = s->alarm ? normal_edge(r) : alarm_edge(r); // The edge being timed
+    cJSON_AddStringToObject(o, "state", s->alarm ? (r->alarm_under ? "under" : "over") : "normal");
     if (r->enable && (s->since_ms >= 0)) {
-      cJSON_AddStringToObject(o, "pending", s->over ? "under" : "over");
+      cJSON_AddStringToObject(o, "pending", (pe == &r->over) ? "over" : "under");
       cJSON_AddNumberToObject(o, "pending-s", (double) ((now_ms - s->since_ms) / 1000));
-      cJSON_AddNumberToObject(o, "need-s", s->over ? r->under.time_s : r->over.time_s);
+      cJSON_AddNumberToObject(o, "need-s", pe->time_s);
     }
     else {
       cJSON_AddNullToObject(o, "pending");
     }
     cJSON_AddNumberToObject(o, "over-count", s->over_count);
     cJSON_AddNumberToObject(o, "under-count", s->under_count);
-    cJSON_AddNumberToObject(o, "repeats", s->over ? s->repeats : 0);
+    cJSON_AddNumberToObject(o, "repeats", s->alarm ? s->repeats : 0);
     cJSON_AddNumberToObject(o, "last-ago", (s->last_ms < 0) ? -1 : (double) ((now_ms - s->last_ms) / 1000));
     cJSON_AddStringToObject(o, "modbus", s->modbus);
   }

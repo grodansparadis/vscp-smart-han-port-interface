@@ -92,7 +92,10 @@ with the default configuration.
   {"type": "off", "variable": "active_effect_in",  "op": "<", "value": 1,     "alarm-byte": 3, "zone": 0, "subzone": 0},
 
   {"type": "on",  "variable": "voltage_l1",        "op": "<", "value": 207,   "alarm-byte": 4, "zone": 0, "subzone": 0},
-  {"type": "off", "variable": "voltage_l1",        "op": ">", "value": 215,   "alarm-byte": 4, "zone": 0, "subzone": 0}
+  {"type": "off", "variable": "voltage_l1",        "op": ">", "value": 215,   "alarm-byte": 4, "zone": 0, "subzone": 0},
+
+  {"type": "on",  "variable": "voltage_l2",        "op": "<=", "value": 0,    "alarm-byte": 5, "zone": 0, "subzone": 0},
+  {"type": "off", "variable": "voltage_l2",        "op": ">", "value": 200,   "alarm-byte": 5, "zone": 0, "subzone": 0}
 ]
 ```
 
@@ -101,6 +104,12 @@ with the default configuration.
 | 2 | Import power is above 11 kW | Import power is below 9 kW | `…:00:04` (`active_effect_out`) |
 | 3 | The site exports power, for example from solar panels | Export has stopped | `…:00:05` (`active_effect_in`) |
 | 4 | L1 voltage is below 207 V (230 V − 10 %) | L1 voltage is back above 215 V | `…:00:14` (`voltage_l1`, guid-lsb 20) |
+| 5 | L2 voltage is zero, for example a blown main fuse | L2 voltage is back above 200 V | `…:00:15` (`voltage_l2`, guid-lsb 21) |
+
+Use `"<="` to catch exactly zero: `"<"` with `0` never fires. The phase
+current is zero whenever nothing is on, so the voltage is the better sign of a
+blown fuse. See [Alarm on a low or zero value](power-sensing.md#alarm-on-a-low-or-zero-value)
+for a rule that waits a while and watches all three phases at once.
 
 ### Receiving the alarms
 
@@ -121,11 +130,12 @@ but works differently from the P1 parser alarms:
 
 | | P1 parser alarms | Power sensing |
 | --- | --- | --- |
-| Watches | Any reading with a `store` name | Phase current: L1, L2, L3 or the highest of them |
+| Watches | Any reading with a `store` name | Phase current or voltage: L1, L2, L3, or the highest or lowest of them |
 | Sends | On the first telegram past the limit | When the current has stayed past the limit for a set time |
 | Hysteresis | A pair of "on" and "off" alarms with different limits | One rule with an over limit and a lower under limit |
 | At start | Nothing. No alarm is raised | Nothing. Every rule starts as normal |
-| Repeat | No | Optional: repeat *Alarm occurred* every few seconds while over |
+| Alarm on | Any limit, `>`, `>=`, `<` or `<=` | Over a limit, or at or under a limit (zero included) |
+| Repeat | No | Optional: repeat *Alarm occurred* every few seconds while in alarm |
 | Event | CLASS1.ALARM only | Any class and type, by default CLASS1.ALARM 2 and 13 |
 
 A rule that sends *Alarm occurred* when the highest phase has been above

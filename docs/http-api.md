@@ -143,7 +143,8 @@ See [Power sensing](power-sensing.md).
 ### GET /psensestatus.json
 
 ```json
-{"age":850,"rules":[{"name":"Charger L1","enable":true,"phase":"L1","value":17.2,
+{"age":850,"rules":[{"name":"Charger L1","enable":true,"phase":"L1","measure":"current",
+  "unit":"A","alarm":"over","value":17.2,
   "state":"normal","pending":"over","pending-s":4,"need-s":10,
   "over-count":2,"under-count":2,"repeats":0,"last-ago":3600,"modbus":"under: wrote 0 to holding register 100"}]}
 ```
@@ -151,12 +152,14 @@ See [Power sensing](power-sensing.md).
 | Field | Meaning |
 | ----- | ------- |
 | `age` | Milliseconds since the last meter reading, -1 if none |
-| `value` | Current in A, `null` if there is no valid reading |
-| `state` | `normal` or `over` |
+| `measure`, `unit` | `current` (A) or `voltage` (V) |
+| `alarm` | `over` or `under`: the edge that raises the alarm |
+| `value` | Current in A or voltage in V, `null` if there is no valid reading |
+| `state` | `normal`, or `over` / `under` (the `alarm` setting) while in alarm |
 | `pending` | `over` or `under` while a limit is passed and the time is still running, else `null` |
 | `pending-s`, `need-s` | Seconds the limit has been passed, and seconds needed |
 | `over-count`, `under-count` | Transitions since start |
-| `repeats` | Over events repeated in the current over period (0 when normal) |
+| `repeats` | Alarm events repeated in the current alarm (0 when normal) |
 | `last-ago` | Seconds since the last transition, -1 if none |
 | `modbus` | Result of the last Modbus write, empty if none |
 

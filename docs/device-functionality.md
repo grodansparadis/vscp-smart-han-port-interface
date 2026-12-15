@@ -130,7 +130,7 @@ Events come from four sources:
 | ------ | ------ | ------- |
 | P1 parser items | One measurement event per item every `event-interval` seconds (0 = every telegram). Power, current and voltage are averaged over the interval | [VSCP events](vscp-events.md) |
 | P1 parser alarms | CLASS1.ALARM Alarm / Alarm reset when a stored value passes a limit | [HAN P1 parser](p1-parser.md) |
-| Power sensing | Any class and type, on over and under transitions, and optionally repeated while over | [Power sensing](power-sensing.md) |
+| Power sensing | Any class and type, on over and under transitions, and optionally repeated while in alarm | [Power sensing](power-sensing.md) |
 | Open box alert | CLASS1.ALARM Alarm when the box opens, Alarm reset when it closes | [Open box alert](#open-box-alert) |
 
 All events carry the node's GUID (measurement and alarm events replace the
@@ -231,12 +231,14 @@ An example receiver in Python, with decryption, is in the
 
 ## Power sensing
 
-Up to 8 rules watch L1, L2, L3 or the highest phase current. A rule goes
-**over** when the current has been above a limit for a set time and back to
-**normal** when it has been at or below a (lower or equal) limit for a set
-time. Each change can send a VSCP event (optionally repeated every few
-seconds while over) and write a holding register or coil on one Modbus TCP
-server. See [Power sensing](power-sensing.md).
+Up to 8 rules watch the current or voltage of L1, L2, L3, or the highest or
+lowest phase. A rule goes **over** when the value has been above a limit for a
+set time and back to **normal** when it has been at or below a (lower or equal)
+limit for a set time. A rule can also work the other way round and raise the
+alarm when the value is at or below a limit, zero included, for example when a
+fuse has blown. Each change can send a VSCP event (optionally repeated every
+few seconds while in alarm) and write a holding register or coil on one Modbus
+TCP server. See [Power sensing](power-sensing.md).
 
 ## Open box alert
 

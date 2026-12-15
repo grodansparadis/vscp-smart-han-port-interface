@@ -140,7 +140,7 @@
         the last event, false: the latest value; default true for <code>x.7.x</code> codes such as power, current and
         voltage, false for others such as the <code>x.8.x</code> energy totals).</td></tr>
       <tr><td><code>alarms[]</code></td><td><code>type</code> "on" (CLASS1.ALARM, Alarm) or "off" (Alarm reset),
-        <code>variable</code> (an item's <code>store</code>), <code>op</code> "&gt;" or "&lt;", <code>value</code>
+        <code>variable</code> (an item's <code>store</code>), <code>op</code> "&gt;", "&gt;=", "&lt;" or "&lt;=" (use "&lt;=" with 0 to catch a zero reading), <code>value</code>
         (compared with the value after <code>factor</code>), <code>one-shot</code>, <code>alarm-byte</code>,
         <code>zone</code>, <code>subzone</code>. An alarm is sent when the condition becomes true; it is sent
         again after the condition has been false, unless <code>one-shot</code> is set. The alarm event is sent

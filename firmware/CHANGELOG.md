@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-15
+
+### Added
+
+- Alarms on a zero value, for example a phase whose fuse has blown.
+  - P1 parser alarms: `op` can also be `">="` or `"<="` (`"ge"`, `"le"`).
+    `"<"` with 0 never fires for a reading that can't be negative; `"<="`
+    with 0 does. `">="` and `"<="` with the same value can't be a pair.
+  - Power sensing rules: `"alarm": "under"` raises the alarm when the value
+    has been at or under the under limit for the under time (state `under`),
+    and ends it when it has been over the over limit. `"measure": "voltage"`
+    watches the phase voltage instead of the current, and `"phase": "min"`
+    the lowest of L1-L3. The repeat option follows the edge that raises the
+    alarm. The status JSON has `measure`, `unit` and `alarm`.
+
 ## 2026-12-13
 
 ### Added

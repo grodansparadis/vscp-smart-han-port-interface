@@ -245,7 +245,7 @@ logged once.
 | --- | ----------- |
 | `type` | `"on"` sends CLASS1.ALARM, Alarm (type 2); `"off"` sends Alarm reset (type 13) |
 | `variable` | The `store` name of an item |
-| `op` | `">"` or `"<"` |
+| `op` | `">"`, `">="`, `"<"` or `"<="` (also `"gt"`, `"ge"`, `"lt"`, `"le"`) |
 | `value` | Limit, compared with the value after `factor` |
 | `one-shot` | `true`: send only the first time |
 | `alarm-byte`, `zone`, `subzone` | Event data, 0-255 each |
@@ -258,9 +258,24 @@ reset, then the next Alarm:
   until the Alarm reset has been sent.
 - The Alarm reset is sent when the `off` condition becomes true after an
   Alarm. Nothing is sent at startup.
-- The `off` limit must be on the normal side of the `on` limit (for `">"`,
-  not above it; for `"<"`, not below it). A configuration with overlapping
+- The `off` limit must be on the normal side of the `on` limit (for `">"` and
+  `">="`, not above it; for `"<"` and `"<="`, not below it). `">="` and `"<="`
+  with the same value overlap at that value. A configuration with overlapping
   limits is not saved, and the error names the two alarms.
+
+To catch a reading of **zero**, use `"<="` with `0`: `"<"` with `0` is never
+true for a reading that can't be negative. For example a phase voltage that
+drops to zero when a main fuse blows (the current is also zero when nothing
+is on, so the voltage is the better sign):
+
+```json
+{"type": "on",  "variable": "voltage_l1", "op": "<=", "value": 0,   "alarm-byte": 5, "zone": 0, "subzone": 0},
+{"type": "off", "variable": "voltage_l1", "op": ">",  "value": 200, "alarm-byte": 5, "zone": 0, "subzone": 0}
+```
+
+An open phase can show a few volts, so a limit such as `"<", 100` is often
+safer than exactly zero. For an alarm that waits before it is sent, or that
+watches the lowest of the three phases, use [power sensing](power-sensing.md#alarm-on-a-low-or-zero-value).
 
 Set the `off` limit a bit away from the `on` limit, so a reading that moves
 around the limit doesn't send events. An alarm without a partner is sent

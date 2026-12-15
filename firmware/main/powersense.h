@@ -3,15 +3,22 @@
 
   VSCP Smart meter i/f (VSCP-SMP1)
 
-  Power sensing. Watches the phase currents (L1, L2, L3) reported by the
-  meter and, for each configured rule:
+  Power sensing. Watches the phase currents or voltages (L1, L2, L3) reported
+  by the meter and, for each configured rule with "alarm": "over" (default):
 
-    - When the current has been over "over.limit" A for "over.time" seconds
+    - When the value has been over "over.limit" for "over.time" seconds
       the rule goes to the OVER state and the "over" actions are taken.
-    - When it then has been at or under "under.limit" A for "under.time"
+    - When it then has been at or under "under.limit" for "under.time"
       seconds the rule goes back to NORMAL and the "under" actions are taken.
 
-  "under.limit" may be lower than "over.limit" to give hysteresis. Each
+  With "alarm": "under" it is the other way round: at or under "under.limit"
+  for "under.time" seconds raises the alarm (UNDER state, "under" actions),
+  over "over.limit" for "over.time" seconds ends it ("over" actions). An
+  under limit of 0 catches a reading of exactly zero, such as the voltage or
+  current of a phase whose fuse has blown.
+
+  "under.limit" may be lower than "over.limit" to give hysteresis, but not
+  higher. Each
   transition can send a VSCP event of any class/type with fixed data and/or
   write one holding register or coil on a Modbus TCP server. The server (IP
   address, port, unit id) is common for all rules.
@@ -25,7 +32,9 @@
       {
         "enable": true,
         "name": "L1 high",
-        "phase": "L1",                  // L1, L2, L3 or "max" (highest of the three)
+        "phase": "L1",                  // L1, L2, L3, "max" or "min" (highest/lowest of the three)
+        "measure": "current",           // "current" (A, default) or "voltage" (V)
+        "alarm": "over",                // "over" (default) or "under": the edge that raises the alarm
         "over":  { "limit": 25.0, "time": 10,
                    "event":  { "enable": true, "class": 1, "type": 2, "data": [1, 0, 0],
                                "repeat": 1 },  // Resend every 1 s while over, 0 = once
@@ -37,9 +46,9 @@
     ]
   }
 
-  "over.event.repeat" resends the over event every that many seconds for as
-  long as the rule is in the OVER state (0 = send once). It stops when the
-  rule goes back to NORMAL. "repeat" is ignored on the under event.
+  "repeat" on the event of the edge that raises the alarm resends it every
+  that many seconds for as long as the alarm lasts (0 = send once). It stops
+  when the rule goes back to NORMAL. "repeat" is ignored on the other edge.
 
   "write.type" is "holding" (holding register, value -32768..65535) or
   "coil" (value 0 or 1).
@@ -116,13 +125,14 @@ psense_get_config(void);
 /*!
   Rule states as JSON. Caller frees.
 
-  {"age":850,"rules":[{"name":"L1 high","enable":true,"phase":"L1","value":12.3,
+  {"age":850,"rules":[{"name":"L1 high","enable":true,"phase":"L1","measure":"current",
+    "unit":"A","alarm":"over","value":12.3,
     "state":"normal","pending":"over","pending-s":4,"need-s":10,
     "over-count":2,"under-count":1,"repeats":0,"last-ago":1234,
     "modbus":"ok"}]}
 
-  value     - current in A, null when there is no valid reading
-  state     - "normal" or "over"
+  value     - current in A or voltage in V, null when there is no valid reading
+  state     - "normal", or "over" / "under" (the "alarm" setting) while in alarm
   pending   - "over" / "under" while a limit is passed but the time has not
               yet run out, else null
   last-ago  - seconds since the last transition, -1 if none
