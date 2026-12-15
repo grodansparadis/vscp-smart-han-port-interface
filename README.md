@@ -10,8 +10,8 @@ shows live data from a node on a real meter.
 [![Live power meter demo](docs/images/demo_power.png)](https://demo.vscp.org/power.html)
 
 **Manual:** [online](https://grodansparadis.github.io/vscp-smart-han-port-interface/), or as a
-[PDF](docs/vscp-smart-han-port-interface.pdf) to print. After changing the docs, make the
-PDF again with `node docs/tools/make-pdf.mjs` (see [docs/tools/README.md](docs/tools/README.md)).
+[PDF](https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/docs-latest/vscp-smart-han-port-interface.pdf) to print. The PDF is made by
+CI each time the docs change (see [docs/tools/README.md](docs/tools/README.md)).
 
 ## Building the firmware
 

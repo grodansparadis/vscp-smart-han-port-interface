@@ -67,3 +67,6 @@ kicad/*.bak
 
 # KiCad local history (KiCad keeps it as its own git repository)
 kicad/.history/
+
+# PDF manual made locally (CI publishes it on the docs-latest release)
+docs/vscp-smart-han-port-interface.pdf

@@ -1,0 +1,69 @@
+# The PDF manual. Prints the docs (docs/tools/make-pdf.mjs) whenever they
+# change on main, and
+#   - keeps it as an artifact of the run (for checking a build), and
+#   - puts it on the release "docs-latest", replacing the file there, so it
+#     always has the same public link:
+#     https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/docs-latest/vscp-smart-han-port-interface.pdf
+#
+# Run it by hand from the Actions tab (Run workflow) too.
+
+name: PDF manual
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/docs-pdf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write # Create and update the docs-latest release
+
+concurrency:
+  group: docs-pdf
+  cancel-in-progress: true
+
+env:
+  PDF: vscp-smart-han-port-interface.pdf
+  TAG: docs-latest
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Make the PDF
+        run: |
+          google-chrome --version
+          node docs/tools/make-pdf.mjs "$RUNNER_TEMP/$PDF"
+
+      - name: Keep it with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-manual
+          path: ${{ runner.temp }}/${{ env.PDF }}
+          if-no-files-found: error
+
+      - name: Put it on the docs-latest release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="The whole manual as a PDF, made from the docs on main.
+
+          Last built $(date -u '+%Y-%m-%d %H:%M') UTC from ${GITHUB_SHA::7}. This release is
+          updated each time the docs change; the link to the file stays the same.
+          Read the manual online at https://grodansparadis.github.io/vscp-smart-han-port-interface/"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$notes"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+              --title "Manual (PDF), latest" --notes "$notes"
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP/$PDF" --clobber

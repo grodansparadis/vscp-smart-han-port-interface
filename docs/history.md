@@ -5,7 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
-| 261215 | akhe | Printable manual: the whole manual on one page (Whole manual (print) in the sidebar) and as a PDF with a cover, contents, page numbers, bookmarks and working links. Made with `docs/tools/make-pdf.mjs` |
+| 261215 | akhe | Printable manual: the whole manual on one page (Whole manual (print) in the sidebar) and as a PDF with a cover, contents, page numbers, bookmarks and working links. Made with `docs/tools/make-pdf.mjs`; CI puts the latest on the `docs-latest` release |
 | 261215 | akhe | Alarms on a zero value, for example a blown fuse: P1 alarm `op` `">="` and `"<="`; power sensing rules can watch voltage, the lowest phase, and raise the alarm at or under a limit |
 | 261214 | akhe | P1 meter simulator: KiCad schematics and PCBs for a USB to TTL board and an ESP32-C3 SuperMini board |
 | 261214 | akhe | The five new illustrations made smaller (1400 px wide, about 100 KB each instead of 1.2–1.7 MB) so the pages load faster |

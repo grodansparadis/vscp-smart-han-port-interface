@@ -2,12 +2,25 @@
 
 ## make-pdf.mjs: the PDF manual
 
-`docs/vscp-smart-han-port-interface.pdf` is made from the docs pages. Make it
-again after changing the docs, and commit it with the change:
+The PDF manual is made from the docs pages by the **PDF manual** workflow
+(`.github/workflows/docs-pdf.yml`) each time something under `docs/` changes
+on main. You can also start it by hand on the Actions tab (*Run workflow*).
+It:
+
+- keeps the PDF with the run as the artifact `pdf-manual`, and
+- puts it on the release `docs-latest`, replacing the file there, so readers
+  always find the latest at the same link:
+  <https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/docs-latest/vscp-smart-han-port-interface.pdf>
+
+Nothing is committed: the PDF is not kept in the repository.
+
+To look at the PDF before you push, make it locally:
 
 ```bash
 node docs/tools/make-pdf.mjs
 ```
+
+This writes `docs/vscp-smart-han-port-interface.pdf` (ignored by git).
 
 You need Node 22 or later and Google Chrome or Chromium (set
 `CHROME=/path/to/chrome` if it is not found). The script serves the `docs`

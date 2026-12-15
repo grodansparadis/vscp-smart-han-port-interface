@@ -5,7 +5,7 @@
 
   * [Repository for the module](https://github.com/grodansparadis/vscp-smart-han-port-interface)
   * This manual is available [here](https://grodansparadis.github.io/vscp-smart-han-port-interface/)
-  * For printing: the whole manual as a [PDF](vscp-smart-han-port-interface.pdf ':ignore :target=_blank'), or on [one page](print.md) to print from the browser
+  * For printing: the whole manual as a [PDF](https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/docs-latest/vscp-smart-han-port-interface.pdf ':target=_blank'), or on [one page](print.md) to print from the browser
   * Latest schematic for the module is in the [kicad folder](https://github.com/grodansparadis/vscp-smart-han-port-interface/tree/main/kicad)
   * Latest firmware for the module is in the [firmware folder](https://github.com/grodansparadis/vscp-smart-han-port-interface/tree/main/firmware)
 

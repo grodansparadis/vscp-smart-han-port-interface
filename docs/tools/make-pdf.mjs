@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 /*
-  make-pdf.mjs - print the whole manual (docs/#/print, see print.js) to
-  docs/vscp-smart-han-port-interface.pdf.
+  make-pdf.mjs - print the whole manual (docs/#/print, see print.js) to a PDF.
 
   Usage:  node docs/tools/make-pdf.mjs [output.pdf]
+
+  The default output is docs/vscp-smart-han-port-interface.pdf, which git
+  ignores: the published PDF is made by the "PDF manual" workflow
+  (.github/workflows/docs-pdf.yml) and put on the docs-latest release.
 
   Needs Node 22 or later (built-in WebSocket) and Google Chrome or Chromium
   (set CHROME=/path/to/chrome if it is not found). The docs folder is served
@@ -70,10 +73,13 @@ function serve() {
 // to DevToolsActivePort in the profile folder (newer versions no longer
 // print it).
 function startChrome(profile) {
-  const chrome = spawn(findChrome(), [
+  const args = [
     '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  ];
+  // CI runners (Ubuntu 24.04) block the user namespaces Chrome's sandbox needs
+  if (process.env.CI) args.push('--no-sandbox');
+  const chrome = spawn(findChrome(), [...args, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   let err = '';
   let exited = null;
   chrome.stderr.on('data', (d) => { err += d; });

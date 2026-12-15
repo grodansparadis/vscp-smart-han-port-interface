@@ -26,7 +26,7 @@
   var SITE = 'https://grodansparadis.github.io/vscp-smart-han-port-interface/';
   var REPO = 'https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/';
   var TITLE = 'VSCP Smart HAN port interface';
-  var PDF = 'vscp-smart-han-port-interface.pdf';
+  var PDF = 'https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/docs-latest/vscp-smart-han-port-interface.pdf';
   var LINK = 'printlink:'; // Marks rewritten links until the page is rendered
 
   function isPrint(vm) {

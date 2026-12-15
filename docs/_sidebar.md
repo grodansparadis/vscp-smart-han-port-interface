@@ -19,4 +19,4 @@
   * [BLE advertising (design note)](./ble-advertising.md)
 * [Document History](./history.md)
 * [Whole manual (print)](./print.md)
-* [PDF manual](vscp-smart-han-port-interface.pdf ':ignore :target=_blank')
+* [PDF manual](https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/docs-latest/vscp-smart-han-port-interface.pdf ':target=_blank')
