@@ -91,7 +91,44 @@
         ]
       },
       {
-        "firmware": []
+        "firmware": [
+          {
+            "name": "Firmware 0.0.1",
+            "target": "ESP32C3",
+            "targetcode": 0,
+            "url": "https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/v0.0.1/vscp_smart_p1-v0.0.1.bin",
+            "format": "bin",
+            "size": 1844960,
+            "date": "2026-12-15",
+            "version_major": 0,
+            "version_minor": 0,
+            "version_patch": 1,
+            "description": [
+              {
+                "en": "Application image, for a firmware update from the web interface (Firmware page) or OTA"
+              }
+            ],
+            "md5sum": "bb1b68cabf9ec21d8293cdbc2f569026"
+          },
+          {
+            "name": "Firmware 0.0.1, complete flash image",
+            "target": "ESP32C3",
+            "targetcode": 0,
+            "url": "https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/v0.0.1/vscp-smart-han-v0.0.1-esp32c3-merged.bin",
+            "format": "bin",
+            "size": 1976032,
+            "date": "2026-12-15",
+            "version_major": 0,
+            "version_minor": 0,
+            "version_patch": 1,
+            "description": [
+              {
+                "en": "Bootloader, partition table and application in one image, written at address 0 with esptool (a new or erased board)"
+              }
+            ],
+            "md5sum": "78d70bd845694bb2d26a1f6545cde2b6"
+          }
+        ]
       },
       {
         "driver": []
@@ -1774,6 +1811,14 @@
         ]
       }
     ],
+    "dmatrix": {
+      "level": 2,
+      "start-page": 0,
+      "start-offset": 0,
+      "rowcount": 0,
+      "rowsize": 0,
+      "action": []
+    },
     "events": [
       {
         "name": "Measurement: Energy",
@@ -2334,6 +2379,7 @@
           }
         ]
       }
-    ]
+    ],
+    "alarm": []
   }
 }

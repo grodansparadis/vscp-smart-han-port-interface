@@ -98,7 +98,10 @@ at 0xFFFFFF80-0xFFFFFFFF as for every Level II node.
 
 The node is a **Level II** node: one flat register space, no pages (all
 registers are on page 0). In VSCP Works, tick **Full Level II** for the
-connection and give the node's GUID (the one on the Module page).
+connection and give the node's GUID (the one on the Module page). The node
+has no interfaces of its own, so the link server's interface list
+(`interface list`) holds only the node's GUID: select that interface for the
+connection and VSCP Works fills in the GUID itself.
 
 **Settings and status**
 
