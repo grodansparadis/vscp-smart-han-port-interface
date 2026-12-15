@@ -24,3 +24,6 @@ CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 # stored in NVS) and a lower WiFi transmit power limit
 CONFIG_ESP_PHY_RF_CAL_PARTIAL=y
 CONFIG_ESP_PHY_MAX_WIFI_TX_POWER=11
+# TLS RX/TX buffers only while data moves: an idle link client or link server
+# TLS session otherwise holds 20 KB, and web pages need 8 KB blocks
+CONFIG_MBEDTLS_DYNAMIC_BUFFER=y

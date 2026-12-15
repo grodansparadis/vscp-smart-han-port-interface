@@ -544,8 +544,10 @@ tls_start(const char *host)
     }
   }
   else {
-    // Fingerprint, or no check: verify_cb decides
-    mbedtls_ssl_conf_authmode(&s_conf, MBEDTLS_SSL_VERIFY_REQUIRED);
+    // Fingerprint, or no check: verify_cb records the fingerprint and the
+    // decision is made below, after the handshake. (REQUIRED can't be used:
+    // mbedTLS refuses it without a CA chain, MBEDTLS_ERR_SSL_CA_CHAIN_REQUIRED.)
+    mbedtls_ssl_conf_authmode(&s_conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
     mbedtls_ssl_conf_verify(&s_conf, verify_cb, NULL);
   }
 
@@ -561,6 +563,12 @@ tls_start(const char *host)
         (esp_timer_get_time() / 1000 > end)) {
       break;
     }
+  }
+
+  // Fingerprint check: the server's certificate must have been seen and match
+  if ((0 == ret) && (LINKCLI_CHECK_FINGERPRINT == check) && (s_fp_mismatch || ('\0' == s_peer_fp[0]))) {
+    s_fp_mismatch = true;
+    ret           = MBEDTLS_ERR_X509_CERT_VERIFY_FAILED;
   }
 
   // Keep the fingerprint for the status, also when the check failed
@@ -579,13 +587,15 @@ tls_start(const char *host)
       }
     }
     else if (MBEDTLS_ERR_X509_CERT_VERIFY_FAILED == ret) {
-      char info[80];
-      mbedtls_x509_crt_verify_info(info, sizeof(info), "", mbedtls_ssl_get_verify_result(&s_ssl));
-      char *nl = strchr(info, '\n');
-      if (NULL != nl) {
-        *nl = '\0';
-      }
-      set_error("TLS: certificate not accepted: %s", info);
+      // Short reasons: mbedTLS's own texts don't fit the status
+      uint32_t v = mbedtls_ssl_get_verify_result(&s_ssl);
+      set_error("TLS: certificate not accepted: %s",
+                (v & MBEDTLS_X509_BADCERT_NOT_TRUSTED) ? "not signed by a known authority (self-signed?)"
+                : (v & MBEDTLS_X509_BADCERT_CN_MISMATCH) ? "issued for another server name"
+                : (v & MBEDTLS_X509_BADCERT_EXPIRED)     ? "expired"
+                : (v & MBEDTLS_X509_BADCERT_FUTURE)      ? "not valid yet (is the clock set?)"
+                : (v & MBEDTLS_X509_BADCERT_REVOKED)     ? "revoked"
+                                                         : "invalid");
     }
     else {
       set_error("TLS handshake failed (-0x%04X)", (unsigned) -ret);

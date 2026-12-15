@@ -22,6 +22,18 @@
   one equal to the security key. All new settings are in the backup file,
   the HMAC key scrambled like the security key. Send and receive framing is
   shared by UDP and multicast in `nodeframe.c`.
+
+### Fixed
+
+- Encrypted UDP and multicast frames, and encrypted ws1 binary replies, were
+  never sent on the hardware: vscp-firmware's `getRandomIV()` reads
+  `/dev/urandom`, which ESP-IDF doesn't have, so every encryption with a
+  library-made IV failed. The firmware is now linked with
+  `--wrap=getRandomIV` and uses the hardware random number generator
+  (`__wrap_getRandomIV` in `nodeframe.c`). Host builds weren't affected.
+- `CONFIG_MBEDTLS_DYNAMIC_BUFFER` on: TLS buffers are allocated only while
+  data moves. An open link client TLS session held 20 KB, and the web pages,
+  which need an 8 KB block, failed.
 - Alarms on a zero value, for example a phase whose fuse has blown.
   - P1 parser alarms: `op` can also be `">="` or `"<="` (`"ge"`, `"le"`).
     `"<"` with 0 never fires for a reading that can't be negative; `"<="`

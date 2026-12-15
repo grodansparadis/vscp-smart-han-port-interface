@@ -56,3 +56,7 @@ idf_component_register(SRCS "vscp-ws2.c" "main.c"
                              mqtt
                              esp_driver_uart
 )
+
+# vscp-firmware's getRandomIV() reads /dev/urandom, which ESP-IDF lacks: use
+# the hardware RNG instead (__wrap_getRandomIV in nodeframe.c)
+target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=getRandomIV")
