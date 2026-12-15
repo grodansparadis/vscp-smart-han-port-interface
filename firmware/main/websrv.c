@@ -82,7 +82,9 @@
 #include "linkclient.h"
 #include "powersense.h"
 #include "txfilter_store.h"
+#ifndef BUILD_COUNTER // Normally set by CMakeLists.txt for this file
 #include "build/build_counter.h"
+#endif
 
 #if !CONFIG_HTTPD_WS_SUPPORT
 #error This code cannot be used unless HTTPD_WS_SUPPORT is enabled in esp-http-server component configuration

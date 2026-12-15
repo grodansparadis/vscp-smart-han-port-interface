@@ -11,6 +11,11 @@ endif()
 math(EXPR BUILD_COUNTER_NEXT "${BUILD_COUNTER} + 1")
 set(PROJECT_VER "0.0.1.${BUILD_COUNTER_NEXT}")
 
+# Each build raises the counter (tools/increment_build.py). Configure again
+# when it changes, so the version (and compile date) in the image follow the
+# counter instead of keeping the value from the last full configure.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/build_counter.txt")
+
 # ---------------------------------------------------------------------------
 # External dependency: vscp-firmware (common VSCP firmware sources)
 #
@@ -50,5 +55,12 @@ add_custom_command(
 add_custom_target(build_counter ALL DEPENDS ${BUILD_COUNTER_HEADER})
 
 add_dependencies(${PROJECT_NAME}.elf build_counter)
+# The web interface shows the build number (websrv.c). Give it as a define on
+# that one file: CMake configures again each build (see CMAKE_CONFIGURE_DEPENDS
+# above), so only websrv.c is compiled again and it always has this build's
+# number. build_counter.h is written too, but the build checks it before the
+# counter step changes it, so a file that includes it can lag one build.
+set_property(SOURCE ${CMAKE_SOURCE_DIR}/main/websrv.c DIRECTORY ${CMAKE_SOURCE_DIR}/main
+             APPEND PROPERTY COMPILE_DEFINITIONS BUILD_COUNTER=${BUILD_COUNTER_NEXT})
 
 include_directories(${CMAKE_BINARY_DIR})
