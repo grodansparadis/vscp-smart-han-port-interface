@@ -7,6 +7,7 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+- Docs: printable manual. `docs/print.js` shows all pages on one page (`#/print`) with a cover and contents; `docs/tools/make-pdf.mjs` prints it to `docs/vscp-smart-han-port-interface.pdf` with page numbers, bookmarks and working links
 - Alarms on a low or zero value (a blown fuse): P1 parser alarms take `op` `">="` and `"<="` (`"<=", 0` catches a zero reading); power sensing rules take `"measure": "voltage"`, `"phase": "min"` (lowest of L1-L3) and `"alarm": "under"` (at or under the limit raises the alarm)
 - P1 meter simulator boards in `simulator/hardware/`: KiCad schematic, PCB, BOM and Gerbers for a USB to TTL adapter board and an ESP32-C3 SuperMini board
 - Schematic rev D: the repeater output (Q2, R11, R12, J6, JP1) is optional, its parts are DNP by default

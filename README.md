@@ -9,6 +9,10 @@ shows live data from a node on a real meter.
 
 [![Live power meter demo](docs/images/demo_power.png)](https://demo.vscp.org/power.html)
 
+**Manual:** [online](https://grodansparadis.github.io/vscp-smart-han-port-interface/), or as a
+[PDF](docs/vscp-smart-han-port-interface.pdf) to print. After changing the docs, make the
+PDF again with `node docs/tools/make-pdf.mjs` (see [docs/tools/README.md](docs/tools/README.md)).
+
 ## Building the firmware
 
 The application source and ESP-IDF project are in [firmware/](firmware/).

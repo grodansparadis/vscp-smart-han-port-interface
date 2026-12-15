@@ -18,3 +18,5 @@
   * [P1/HAN port by country](./han-p1-standards.md)
   * [BLE advertising (design note)](./ble-advertising.md)
 * [Document History](./history.md)
+* [Whole manual (print)](./print.md)
+* [PDF manual](vscp-smart-han-port-interface.pdf ':ignore :target=_blank')
