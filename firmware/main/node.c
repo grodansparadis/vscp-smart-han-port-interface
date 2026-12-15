@@ -198,7 +198,7 @@ cb_get_milliseconds(vscp_frmw2_firmware_context_t *pctx)
 static uint64_t
 cb_get_timestamp(vscp_frmw2_firmware_context_t *pctx)
 {
-  return timestamp_ns();
+  return (uint64_t) esp_timer_get_time(); // Microseconds, used for pacing
 }
 
 static int
@@ -251,6 +251,10 @@ cb_get_ip_addr(vscp_frmw2_firmware_context_t *pctx, uint8_t *ip, uint8_t size)
   return a ? VSCP_ERROR_SUCCESS : VSCP_ERROR_ERROR;
 }
 
+// Level I standard register (0x80-0xff) and where a Level II node has it
+#define IS_LEVEL1_STDREG(reg) (((reg) >= 0x80) && ((reg) <= 0xff))
+#define STDREG_LEVEL2(reg)    (0xffffff00 + (reg))
+
 static int
 cb_read_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, uint8_t *pval)
 {
@@ -258,10 +262,19 @@ cb_read_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, ui
     return VSCP_ERROR_INVALID_POINTER;
   }
 
+  // Level I tools (VSCP Works by default) read the standard registers at
+  // 0x80-0xff; the library has them at 0xffffff80-0xffffffff for a Level II
+  // node. The user registers end below 0x80, so map them.
+  if (IS_LEVEL1_STDREG(reg)) {
+    return vscp_frmw2_read_reg(pctx, STDREG_LEVEL2(reg), pval);
+  }
+
+  // A register that is not there reads as zero (VSCP_ERROR_INDEX_OOB). Any
+  // other error makes the library drop the whole read without an answer.
   if (NODE_PAGE_METER == page) {
     uint32_t ch = reg / 4;
     if (ch >= POWER_CH_COUNT) {
-      return VSCP_ERROR_PARAMETER;
+      return VSCP_ERROR_INDEX_OOB;
     }
     if (0 == (reg % 4)) {
       s_snapshot[ch] = meter_value((power_channel_t) ch);
@@ -271,7 +284,7 @@ cb_read_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, ui
   }
 
   if (0 != page) {
-    return VSCP_ERROR_PARAMETER;
+    return VSCP_ERROR_INDEX_OOB;
   }
 
   switch (reg) {
@@ -310,7 +323,7 @@ cb_read_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, ui
         *pval = byte_of(v, reg % 4);
         break;
       }
-      return VSCP_ERROR_PARAMETER;
+      return VSCP_ERROR_INDEX_OOB;
   }
   return VSCP_ERROR_SUCCESS;
 }
@@ -318,8 +331,15 @@ cb_read_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, ui
 static int
 cb_write_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, uint8_t val)
 {
+  // Level I standard registers (see cb_read_reg)
+  if (IS_LEVEL1_STDREG(reg)) {
+    return vscp_frmw2_write_reg(pctx, STDREG_LEVEL2(reg), val);
+  }
+  // A read-only or missing register is left as it is (VSCP_ERROR_INDEX_OOB):
+  // the answer then reads back the unchanged value, which is how VSCP tells
+  // that a write failed. Other errors leave the tool without an answer.
   if (0 != page) {
-    return VSCP_ERROR_PARAMETER; // Page 1 is read only
+    return VSCP_ERROR_INDEX_OOB; // Page 1 is read only
   }
   switch (reg) {
     case NODE_REG_ZONE:
@@ -334,7 +354,7 @@ cb_write_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, u
       set_heartbeat_bits(val);
       break;
     default:
-      return VSCP_ERROR_PARAMETER; // Read only or not there
+      return VSCP_ERROR_INDEX_OOB; // Read only or not there
   }
   ESP_LOGI(TAG, "Register 0x%02X written: 0x%02X", (unsigned) reg, val);
   return VSCP_ERROR_SUCCESS;

@@ -2373,15 +2373,21 @@ app_main(void)
    * - tr_multicast: UDP multicast transport event queue
    * - tr_udp: UDP unicast/broadcast transport event queue
    * - tr_websockets: WebSocket transport event queue
+   *
+   * A link server queue is only emptied when the client fetches events, and
+   * a register read answers with many events at once (a Level I read of the
+   * 128 standard registers, as VSCP Works does first, is 32 events), so it
+   * is the larger one. The queues hold pointers: an event takes memory only
+   * while it waits.
    */
   for (int i = 0; i < MAX_TCP_CONNECTIONS; i++) {
-    tr_tcpsrv[i].event_queue = xQueueCreate(10, sizeof(vscp_event_t *));
+    tr_tcpsrv[i].event_queue = xQueueCreate(TCPSRV_QUEUE_LEN, sizeof(vscp_event_t *));
   }
 
-  tr_mqtt.event_queue       = xQueueCreate(10, sizeof(vscp_event_t *));
-  tr_multicast.event_queue  = xQueueCreate(10, sizeof(vscp_event_t *));
-  tr_udp.event_queue        = xQueueCreate(10, sizeof(vscp_event_t *));
-  tr_websockets.event_queue = xQueueCreate(10, sizeof(vscp_event_t *));
+  tr_mqtt.event_queue       = xQueueCreate(TRANSPORT_QUEUE_LEN, sizeof(vscp_event_t *));
+  tr_multicast.event_queue  = xQueueCreate(TRANSPORT_QUEUE_LEN, sizeof(vscp_event_t *));
+  tr_udp.event_queue        = xQueueCreate(TRANSPORT_QUEUE_LEN, sizeof(vscp_event_t *));
+  tr_websockets.event_queue = xQueueCreate(TRANSPORT_QUEUE_LEN, sizeof(vscp_event_t *));
 
   // ============================================================================
   //                      WiFi Event Handler Registration

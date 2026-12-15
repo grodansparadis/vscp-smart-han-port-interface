@@ -194,6 +194,11 @@
  */
 #define MAX_TCP_CONNECTIONS 2
 
+// Events waiting per transport (pointers). The link server one is only
+// emptied when the client fetches events; see main.c
+#define TCPSRV_QUEUE_LEN    64
+#define TRANSPORT_QUEUE_LEN 32
+
 /// tcp/ip data buffer size for link protocol
 #define THIS_FIRMWARE_TCPIP_LINK_MAX_BUFFER         2048u
 
