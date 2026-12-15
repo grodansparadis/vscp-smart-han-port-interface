@@ -55,7 +55,10 @@ How the node knows it reached the right server:
 - **Signed by a public certificate authority**: the certificate must be
   valid, signed by one of the well-known authorities built into the
   firmware, and issued for the server name you gave. Use a host name, not an
-  IP address.
+  IP address. The firmware has the common authorities (the ESP-IDF "common
+  CA" list: Let's Encrypt, DigiCert, Sectigo, GlobalSign and the others
+  that sign most sites), not every one there is. If the server's authority
+  is not among them, use **Fingerprint**.
 - **Don't check**: encrypted, but not safe against someone pretending to be
   the server. The fingerprint is still shown.
 

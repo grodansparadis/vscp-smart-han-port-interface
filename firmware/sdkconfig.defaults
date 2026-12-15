@@ -27,3 +27,7 @@ CONFIG_ESP_PHY_MAX_WIFI_TX_POWER=11
 # TLS RX/TX buffers only while data moves: an idle link client or link server
 # TLS session otherwise holds 20 KB, and web pages need 8 KB blocks
 CONFIG_MBEDTLS_DYNAMIC_BUFFER=y
+
+# Common CA bundle for TLS from the link client: the CAs of most sites,
+# 13.6 KB instead of 55.2 KB for the full bundle
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_CMN=y
