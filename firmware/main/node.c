@@ -6,8 +6,8 @@
   The Level II firmware (vscp-firmware) runs in its own task, the node task.
   It answers the protocol events (register read/write, who is there, ...)
   that the transports receive. The user registers (node.h) give the zone,
-  the heartbeat settings, status and counters (page 0) and the meter
-  readings (page 1). The MDF (mdf/smp1_0.json) describes them.
+  the heartbeat settings, status and counters and (from 0x100) the meter
+  readings, all on page 0. The MDF (mdf/smp1_0.json) describes them.
 
   vscp-firmware is "callback" based: it never touches the hardware. It calls
   the functions in s_fw_ops (cb_...) when it needs to send an event, read a
@@ -69,7 +69,7 @@ static QueueHandle_t s_queue;
 static vscp_frmw2_firmware_context_t s_fw;
 static volatile bool s_restart;
 static volatile uint32_t s_ip;
-static int32_t s_snapshot[POWER_CH_COUNT]; // Page 1 values, taken at the MSB
+static int32_t s_snapshot[POWER_CH_COUNT]; // Meter values, taken at the MSB
 
 static uint32_t
 millis(void)
@@ -271,20 +271,18 @@ cb_read_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, ui
 
   // A register that is not there reads as zero (VSCP_ERROR_INDEX_OOB). Any
   // other error makes the library drop the whole read without an answer.
-  if (NODE_PAGE_METER == page) {
-    uint32_t ch = reg / 4;
-    if (ch >= POWER_CH_COUNT) {
-      return VSCP_ERROR_INDEX_OOB;
-    }
-    if (0 == (reg % 4)) {
-      s_snapshot[ch] = meter_value((power_channel_t) ch);
-    }
-    *pval = byte_of((uint32_t) s_snapshot[ch], reg % 4);
-    return VSCP_ERROR_SUCCESS;
-  }
-
   if (0 != page) {
     return VSCP_ERROR_INDEX_OOB;
+  }
+
+  if ((reg >= NODE_REG_METER) && (reg < NODE_REG_METER + 4 * POWER_CH_COUNT)) {
+    uint32_t n  = reg - NODE_REG_METER;
+    uint32_t ch = n / 4;
+    if (0 == (n % 4)) {
+      s_snapshot[ch] = meter_value((power_channel_t) ch);
+    }
+    *pval = byte_of((uint32_t) s_snapshot[ch], n % 4);
+    return VSCP_ERROR_SUCCESS;
   }
 
   switch (reg) {
@@ -339,7 +337,7 @@ cb_write_reg(vscp_frmw2_firmware_context_t *pctx, uint16_t page, uint32_t reg, u
   // the answer then reads back the unchanged value, which is how VSCP tells
   // that a write failed. Other errors leave the tool without an answer.
   if (0 != page) {
-    return VSCP_ERROR_INDEX_OOB; // Page 1 is read only
+    return VSCP_ERROR_INDEX_OOB; // Nothing there
   }
   switch (reg) {
     case NODE_REG_ZONE:

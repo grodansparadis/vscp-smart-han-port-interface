@@ -93,10 +93,14 @@ registers: `eurosource.se/smp1_0.json`. The file is
 in the repository.
 
 The standard registers (GUID, MDF location, firmware version, user id, ...)
-are as in the [VSCP specification](https://grodansparadis.github.io/vscp-doc-spec/#/./vscp_register_abstraction_model).
-The user registers:
+are as in the [VSCP specification](https://grodansparadis.github.io/vscp-doc-spec/#/./vscp_register_abstraction_model),
+at 0xFFFFFF80-0xFFFFFFFF as for every Level II node.
 
-**Page 0: settings and status**
+The node is a **Level II** node: one flat register space, no pages (all
+registers are on page 0). In VSCP Works, tick **Full Level II** for the
+connection and give the node's GUID (the one on the Module page).
+
+**Settings and status**
 
 | Register | Name | Access | Content |
 | -------- | ---- | ------ | ------- |
@@ -113,22 +117,22 @@ The user registers:
 Zone, subzone and the heartbeat bits are saved, like a change on the web
 page.
 
-**Page 1: meter readings** (read only)
+**Meter readings** (read only)
 
-Four registers per reading, a 32-bit signed value, MSB first, at 4 x the
-channel number. `0x80000000` means no value. Reading the first of the four
-takes a snapshot, so the four bytes belong together.
+Four registers per reading, a 32-bit signed value, MSB first, from 0x100.
+`0x80000000` means no value. Reading the first of the four takes a
+snapshot, so the four bytes belong together.
 
 | Registers | Reading | Unit |
 | --------- | ------- | ---- |
-| 0x00, 0x04 | Active energy import, export | Wh |
-| 0x08, 0x0C | Reactive energy import, export | varh |
-| 0x10, 0x14 | Active power import, export | W |
-| 0x18, 0x1C | Reactive power import, export | var |
-| 0x20-0x28, 0x2C-0x34 | Active power import, export L1-L3 | W |
-| 0x38-0x40, 0x44-0x4C | Reactive power import, export L1-L3 | var |
-| 0x50-0x58 | Voltage L1-L3 | 0.1 V |
-| 0x5C-0x64 | Current L1-L3 | 0.01 A |
+| 0x100, 0x104 | Active energy import, export | Wh |
+| 0x108, 0x10C | Reactive energy import, export | varh |
+| 0x110, 0x114 | Active power import, export | W |
+| 0x118, 0x11C | Reactive power import, export | var |
+| 0x120-0x128, 0x12C-0x134 | Active power import, export L1-L3 | W |
+| 0x138-0x140, 0x144-0x14C | Reactive power import, export L1-L3 | var |
+| 0x150-0x158 | Voltage L1-L3 | 0.1 V |
+| 0x15C-0x164 | Current L1-L3 | 0.01 A |
 
 The node has no decision matrix: it sends events, it doesn't act on them.
 

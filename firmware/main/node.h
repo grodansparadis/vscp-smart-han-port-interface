@@ -27,8 +27,13 @@
 #define NODE_MDF_URL "eurosource.se/smp1_0.json"
 
 // ---------------------------------------------------------------------------
-//                       User registers, page 0 (settings)
+//                             User registers
 // ---------------------------------------------------------------------------
+// One flat register space, as a Level II node has it (VSCP Works in "Full
+// Level II" mode ignores pages): everything is on page 0. The settings are
+// below 0x80, so Level I tools reach them too; the meter readings are at
+// 0x100 and up (0x80-0xff are the Level I standard registers).
+//
 // [P] = saved, the same settings as on the web pages
 
 #define NODE_REG_ZONE       0x00 // Zone [P] (Module page)
@@ -61,16 +66,16 @@
 #define NODE_ST_OB_OPEN  0x08 // Box open
 
 // ---------------------------------------------------------------------------
-//                    User registers, page 1 (meter readings)
+//                    User registers: meter readings
 // ---------------------------------------------------------------------------
 // Read only. Four registers (32-bit signed, MSB first) per channel of
-// power_channel_t (powerdata.h), channel n at 4 * n. Reading the first
-// register of a value takes a snapshot that the other three return.
-// 0x80000000 = no value.
+// power_channel_t (powerdata.h), channel n at NODE_REG_METER + 4 * n.
+// Reading the first register of a value takes a snapshot that the other
+// three return. 0x80000000 = no value.
 //   Energy kWh/kVArh -> Wh/varh, power kW/kVAr -> W/var,
 //   voltage V -> 0.1 V, current A -> 0.01 A
 
-#define NODE_PAGE_METER  1
+#define NODE_REG_METER   0x100
 #define NODE_METER_NONE  ((int32_t) 0x80000000)
 
 /*!
