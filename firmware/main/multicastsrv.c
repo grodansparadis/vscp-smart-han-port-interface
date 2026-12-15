@@ -572,12 +572,11 @@ multicast_start(void)
 {
   crcInit();
 
-  if (g_persistent.bHeartbeat) {
-    xTaskCreate(multicast_tx_task, "multicast_tx", 5 * 1024, NULL, 5, NULL);
+  // Sends the node's events, and the heartbeat when that is on
+  xTaskCreate(multicast_tx_task, "multicast_tx", 5 * 1024, NULL, 5, NULL);
 #ifdef CONFIG_EXAMPLE_IPV6
-    xTaskCreate(udpsrv_tx_task, "multicast_tx", 5 * 1024, (void *) AF_INET6, 5, NULL);
+  xTaskCreate(udpsrv_tx_task, "multicast_tx", 5 * 1024, (void *) AF_INET6, 5, NULL);
 #endif
-  }
 
   xTaskCreate(multicast_rx_task, "multicast_rx", 4 * 1024, NULL, 5, NULL);
 #ifdef CONFIG_EXAMPLE_IPV6

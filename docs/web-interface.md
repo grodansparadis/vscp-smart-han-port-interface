@@ -18,7 +18,7 @@ browser. The default user name is `vscp` and the default password `secret`.
 
 | Page | Settings |
 | ---- | -------- |
-| Module | Node name, [GUID](device-functionality.md#node-guid) (must end in `00:00`), zone, subzone, security key (also used for the websocket login) and encryption level (AES-128, AES-192 or AES-256, for UDP and multicast) |
+| Module | Node name, [GUID](device-functionality.md#node-guid) (must end in `00:00`), zone, subzone, node heartbeat on or off (every minute to the link server's clients, the link client, MQTT, UDP and websockets; on by default), security key (also used for the websocket login) and encryption level (AES-128, AES-192 or AES-256, for UDP and multicast) |
 | HAN P1 Parser | Meter input, events and alarms. See [HAN P1 parser](p1-parser.md) |
 | Power Sensing | Phase current limits that send VSCP events and write Modbus TCP registers. See [Power sensing](power-sensing.md) |
 | WiFi | Primary and secondary network, static IP. **Power**: maximum transmit power (dBm) and radio start delay after power-up, see [Current limit and slow start](hardware.md#current-limit-and-slow-start-rev-d) |

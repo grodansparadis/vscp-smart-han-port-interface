@@ -2415,6 +2415,7 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddStringToObject(persistent, "nodeName", g_persistent.nodeName);
   cJSON_AddNumberToObject(persistent, "nodeZone", g_persistent.nodeZone);
   cJSON_AddNumberToObject(persistent, "nodeSubzone", g_persistent.nodeSubzone);
+  cJSON_AddNumberToObject(persistent, "bNodeHeartbeat", g_persistent.bNodeHeartbeat);
   backup_add_hex_field(persistent, "guid", g_persistent.guid, sizeof(g_persistent.guid));
   cJSON_AddNumberToObject(persistent, "encryptLvl", g_persistent.encryptLvl);
   backup_add_encrypted_blob_field(persistent, "pmk", g_persistent.pmk, g_persistent.pmkLen);
@@ -2674,6 +2675,7 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_u8(g_nvsHandle, "subzone", g_persistent.nodeSubzone);
   rv |= nvs_set_u8(g_nvsHandle, "nodeZone", g_persistent.nodeZone);
   rv |= nvs_set_u8(g_nvsHandle, "nodeSubZone", g_persistent.nodeSubzone);
+  rv |= nvs_set_u8(g_nvsHandle, "bNodeHbeat", g_persistent.bNodeHeartbeat);
 
   rv |= nvs_set_u8(g_nvsHandle, "logType", g_persistent.logType);
   rv |= nvs_set_u8(g_nvsHandle, "logRetries", g_persistent.logRetries);
@@ -2903,6 +2905,7 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_u8(persistent, "nodeZone", &g_persistent.nodeZone);
   backup_json_get_u8(persistent, "nodeSubzone", &g_persistent.nodeSubzone);
   backup_json_get_u8(persistent, "nodeSubZone", &g_persistent.nodeSubzone);
+  backup_json_get_u8(persistent, "bNodeHeartbeat", &g_persistent.bNodeHeartbeat);
 
   const cJSON *guid = cJSON_GetObjectItemCaseSensitive(persistent, "guid");
   if ((NULL != guid) && cJSON_IsString(guid) && (NULL != guid->valuestring)) {
@@ -3235,6 +3238,13 @@ config_module_get_handler(httpd_req_t *req)
           g_persistent.nodeSubzone);
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
+  sprintf(buf,
+          "<input type=\"checkbox\" id=\"nhb\" name=\"bNodeHbeat\" value=\"true\" %s>"
+          "<label for=\"nhb\"> Send a node heartbeat every minute (VSCP link, link client, MQTT, UDP, "
+          "websockets; multicast has its own setting)</label><br>",
+          g_persistent.bNodeHeartbeat ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
   sprintf(buf, "<button class=\"bgrn bgrn:hover\">Save</button></fieldset></form></div>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
@@ -3474,7 +3484,7 @@ do_config_module_get_handler(httpd_req_t *req)
         g_persistent.nodeZone = (uint8_t) vscp_fwhlp_readStringValue(param);
 
         // Write changed value to persistent storage
-        rv = nvs_set_u8(g_nvsHandle, "nodeZone", g_persistent.nodeZone);
+        rv = nvs_set_u8(g_nvsHandle, "zone", g_persistent.nodeZone); // The key read at start
         if (rv != ESP_OK) {
           ESP_LOGE(TAG, "Failed to update node zone [%s]", esp_err_to_name(rv));
         }
@@ -3488,13 +3498,21 @@ do_config_module_get_handler(httpd_req_t *req)
         g_persistent.nodeSubzone = (uint8_t) vscp_fwhlp_readStringValue(param);
 
         // Write changed value to persistent storage
-        rv = nvs_set_u8(g_nvsHandle, "nodeSubZone", g_persistent.nodeSubzone);
+        rv = nvs_set_u8(g_nvsHandle, "subzone", g_persistent.nodeSubzone); // The key read at start
         if (rv != ESP_OK) {
           ESP_LOGE(TAG, "Failed to update node subzone [%s]", esp_err_to_name(rv));
         }
       }
       else {
         ESP_LOGE(TAG, "Error getting node subzone => rv=%d", rv);
+      }
+
+      // Node heartbeat (an unchecked box is not sent)
+      g_persistent.bNodeHeartbeat =
+        (ESP_OK == httpd_query_key_value(buf, "bNodeHbeat", param, WEBPAGE_PARAM_SIZE)) && (0 == strcmp(param, "true"));
+      rv = nvs_set_u8(g_nvsHandle, "bNodeHbeat", g_persistent.bNodeHeartbeat);
+      if (rv != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to update node heartbeat [%s]", esp_err_to_name(rv));
       }
 
       // GUID (validated above)

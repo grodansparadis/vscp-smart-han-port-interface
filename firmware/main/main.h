@@ -197,6 +197,7 @@ typedef struct {
 #define DEFAULT_ENCRYPTION_LEVEL VSCP_ENCRYPTION_AES128 // 0 = none, 1 = AES128, 2 = AES192, 3 = AES256
 #define DEFAULT_MODULE_ZONE      0  // VSCP zone for module
 #define DEFAULT_MODULE_SUBZONE   0  // VSCP subzone for module
+#define DEFAULT_NODE_HEARTBEAT   true // Node heartbeat on the link, MQTT, UDP and websockets
 
 #define DEFAULT_LOG_URL  " "
 #define DEFAULT_LOG_PORT 514
@@ -293,6 +294,7 @@ typedef struct {
   char nodeName[32];  // User name for node
   uint8_t nodeZone;   // VSCP zone for node
   uint8_t nodeSubzone; // VSCP subzone for node
+  uint8_t bNodeHeartbeat; // Node heartbeat (CLASS1.INFORMATION, Type=9) every minute
   uint8_t guid[16];   // GUID for node (default: Constructed from MAC address)
   uint8_t encryptLvl; // Encryption for UDP and multicast (0 = none, 1 = AES128, 2 = AES192, 3 = AES256)
   uint8_t pmk[32];    // System security key: 16 (AES128), 24 (AES192) or 32 (AES256) bytes used

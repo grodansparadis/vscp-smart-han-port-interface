@@ -105,6 +105,8 @@
 #include "openbox.h"
 #include "main.h"
 
+#include <vscp-class.h>
+#include <vscp-type.h>
 #include "vscp-compiler.h"
 #include "vscp-projdefs.h"
 
@@ -131,6 +133,7 @@ node_persistent_config_t g_persistent = {
   .nodeName    = DEFAULT_NODE_NAME,
   .nodeZone    = DEFAULT_MODULE_ZONE,
   .nodeSubzone = DEFAULT_MODULE_SUBZONE,
+  .bNodeHeartbeat = DEFAULT_NODE_HEARTBEAT,
   .guid        = { 0 }, // Default GUID is constructed from MAC address
   .bootCnt     = 0,
   .pmkLen      = 16,                       // Key length in bytes: 16, 24 or 32
@@ -277,8 +280,8 @@ transport_queue_event(transport_t *ptr, const vscp_event_t *pev, const char *nam
 // dispatch_event_to_transports
 //
 
-int
-dispatch_event_to_transports(const vscp_event_t *pev)
+static int
+dispatch_event(const vscp_event_t *pev, bool to_multicast)
 {
   if (NULL == pev) {
     return VSCP_ERROR_INVALID_POINTER;
@@ -301,7 +304,7 @@ dispatch_event_to_transports(const vscp_event_t *pev)
     transport_queue_event(&tr_mqtt, pev, "MQTT");
   }
 
-  if (g_persistent.enableMulticast && txfilter_allow(TXFILTER_MULTICAST, pev)) {
+  if (to_multicast && g_persistent.enableMulticast && txfilter_allow(TXFILTER_MULTICAST, pev)) {
     transport_queue_event(&tr_multicast, pev, "Multicast");
   }
 
@@ -316,6 +319,57 @@ dispatch_event_to_transports(const vscp_event_t *pev)
   g_persistent.nSent++;
 
   return VSCP_ERROR_SUCCESS;
+}
+
+int
+dispatch_event_to_transports(const vscp_event_t *pev)
+{
+  return dispatch_event(pev, true);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// send_node_heartbeat
+//
+// CLASS1.INFORMATION, Type=9 Node heartbeat to the tcp/ip link clients, the
+// link client, MQTT, UDP and websockets. Multicast sends its own heartbeat on
+// the announce port (multicastsrv.c), so it is left out here.
+//
+
+// Wall clock is set (SNTP) once it is past this (Nov 2023)
+#define TIME_VALID_S 1700000000LL
+
+static void
+send_node_heartbeat(void)
+{
+  if (!g_persistent.bNodeHeartbeat) {
+    return;
+  }
+
+  uint8_t data[3] = { 0, g_persistent.nodeZone, g_persistent.nodeSubzone };
+
+  vscp_event_t ev;
+  memset(&ev, 0, sizeof(ev));
+  ev.vscp_class = VSCP_CLASS1_INFORMATION;
+  ev.vscp_type  = VSCP_TYPE_INFORMATION_NODE_HEARTBEAT;
+  ev.timestamp  = (uint32_t) esp_timer_get_time();
+  memcpy(ev.GUID, g_persistent.guid, 16);
+
+  time_t now = time(NULL);
+  if (now >= TIME_VALID_S) {
+    struct tm tm;
+    gmtime_r(&now, &tm); // VSCP time is UTC
+    ev.year   = (uint16_t) (tm.tm_year + 1900);
+    ev.month  = (uint8_t) (tm.tm_mon + 1);
+    ev.day    = (uint8_t) tm.tm_mday;
+    ev.hour   = (uint8_t) tm.tm_hour;
+    ev.minute = (uint8_t) tm.tm_min;
+    ev.second = (uint8_t) tm.tm_sec;
+  }
+  ev.sizeData = sizeof(data);
+  ev.pdata    = data;
+
+  dispatch_event(&ev, false);
+  ESP_LOGD(TAG, "Node heartbeat sent");
 }
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -826,6 +880,16 @@ initPersistentStorage(void)
                          "subzone",
                          g_persistent.nodeSubzone,
                          DEFAULT_MODULE_SUBZONE,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "bNodeHbeat",
+                         g_persistent.bNodeHeartbeat,
+                         DEFAULT_NODE_HEARTBEAT,
                          TAG,
                          "%d");
 
@@ -2615,8 +2679,14 @@ app_main(void)
   //                    Main Loop
   // ============================================================================
 
+  // Node heartbeat every THIS_FIRMWARE_INTERVAL_HEARTBEATS seconds
+  TickType_t lastHeartbeat = xTaskGetTickCount();
   while (1) {
     vTaskDelay(1000 / portTICK_PERIOD_MS);
+    if ((xTaskGetTickCount() - lastHeartbeat) >= pdMS_TO_TICKS(THIS_FIRMWARE_INTERVAL_HEARTBEATS * 1000)) {
+      lastHeartbeat = xTaskGetTickCount();
+      send_node_heartbeat();
+    }
   }
 
   // ============================================================================

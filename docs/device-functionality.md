@@ -359,6 +359,7 @@ The pins depend on the chip the firmware is built for:
 | ------- | ------- |
 | Node name | `VSCP Smart meter i/f` |
 | Zone / subzone | 0 / 0 |
+| Node heartbeat | On, every 60 s (link server clients, link client, MQTT, UDP, websockets) |
 | Web | Port 80, `vscp` / `secret` |
 | VSCP link server | On, port 9598, `vscp` / `secret`, TLS off |
 | VSCP link client | Off, port 9598, `admin` / `secret` |
