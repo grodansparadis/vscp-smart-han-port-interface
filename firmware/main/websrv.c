@@ -6664,6 +6664,14 @@ do_config_linkcli_get_handler(httpd_req_t *req)
 // Handler to download a file kept on the server
 //
 
+// True if the request URI is path, alone or followed by a query string
+static bool
+uri_path_is(const char *uri, const char *path)
+{
+  size_t n = strlen(path);
+  return (0 == strncmp(uri, path, n)) && (('\0' == uri[n]) || ('?' == uri[n]));
+}
+
 static esp_err_t
 default_get_handler(httpd_req_t *req)
 {
@@ -6776,10 +6784,12 @@ default_get_handler(httpd_req_t *req)
     return config_get_handler(req);
   }
 
-  if (0 == strcmp(req->uri, "/cfgtxfilters")) {
+  // Exact path, with or without a query string: the menu button's GET form
+  // asks for "/cfgtxfilters?"
+  if (uri_path_is(req->uri, "/cfgtxfilters")) {
     return txfilter_page_get_handler(req);
   }
-  if (0 == strcmp(req->uri, "/txfilters.json")) {
+  if (uri_path_is(req->uri, "/txfilters.json")) {
     return txfilter_json_get_handler(req);
   }
 
@@ -7009,6 +7019,9 @@ default_get_handler(httpd_req_t *req)
     return upgrdSiblingslocal_post_handler(req);
   }
 
+  // Nothing matched: answer, or the browser waits for a reply forever
+  ESP_LOGW(TAG, "No page for %s", req->uri);
+  httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "No such page");
   return ESP_OK;
 
   // ------------------------------------------------------------------------------------------

@@ -25,6 +25,10 @@
 
 ### Fixed
 
+- Configuration -> Outgoing event filters hung: the menu button asks for
+  `/cfgtxfilters?`, and the page was matched only without the `?`. A page
+  that matched nothing got no answer at all, so the browser waited for ever;
+  it now gets 404 Not Found.
 - Encrypted UDP and multicast frames, and encrypted ws1 binary replies, were
   never sent on the hardware: vscp-firmware's `getRandomIV()` reads
   `/dev/urandom`, which ESP-IDF doesn't have, so every encryption with a
