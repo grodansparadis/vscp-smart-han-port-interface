@@ -32,9 +32,9 @@ jobs:
   pdf:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -44,7 +44,7 @@ jobs:
           node docs/tools/make-pdf.mjs "$RUNNER_TEMP/$PDF"
 
       - name: Keep it with the run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: pdf-manual
           path: ${{ runner.temp }}/${{ env.PDF }}
