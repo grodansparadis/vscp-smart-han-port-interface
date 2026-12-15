@@ -7,6 +7,8 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+- Link client TLS: **Use TLS** on the link client page, with the server certificate checked by its SHA-256 fingerprint (default), by the public CA bundle and host name, or not at all; the status shows the server's fingerprint so it can be pinned
+- UDP and multicast HMAC: **Authenticate (HMAC)** sends VSCP authenticated frames (packet version 1, AES-CBC plus HMAC-SHA-256 tag) and accepts only those; the heartbeat is authenticated too. A 32-byte HMAC key is made at random on the first start and can be set on the Module page (must differ from the security key). New code in `firmware/main/nodeframe.c`
 - Docs: printable manual. `docs/print.js` shows all pages on one page (`#/print`) with a cover and contents; `docs/tools/make-pdf.mjs` prints it to a PDF with page numbers, bookmarks and working links. CI (`.github/workflows/docs-pdf.yml`) makes the PDF when the docs change and puts it on the `docs-latest` release
 - Alarms on a low or zero value (a blown fuse): P1 parser alarms take `op` `">="` and `"<="` (`"<=", 0` catches a zero reading); power sensing rules take `"measure": "voltage"`, `"phase": "min"` (lowest of L1-L3) and `"alarm": "under"` (at or under the limit raises the alarm)
 - P1 meter simulator boards in `simulator/hardware/`: KiCad schematic, PCB, BOM and Gerbers for a USB to TTL adapter board and an ESP32-C3 SuperMini board

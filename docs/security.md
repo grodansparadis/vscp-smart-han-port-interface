@@ -39,8 +39,12 @@ HAN/P1 port only sends readings; the node can't talk back to it.
    only lightly hidden. See [Backup file](#backup-file).
 6. **Use MQTT with TLS** if the MQTT broker isn't on your home network.
 7. **Turn on TLS for the VSCP link server** if your client supports it. See
-   [Encrypting the link server](#encrypting-the-link-server-tls).
-8. **Keep the node where strangers can't take it.** See
+   [Encrypting the link server](#encrypting-the-link-server-tls). Do the
+   same for the **link client** if you use it, see
+   [Encrypting the link client](#encrypting-the-link-client-tls).
+8. **Turn on HMAC for UDP and multicast** once your receivers support it.
+   See [Authenticated UDP and multicast](#authenticated-udp-and-multicast-hmac).
+9. **Keep the node where strangers can't take it.** See
    [If someone has the node in their hands](#if-someone-has-the-node-in-their-hands).
 
 ## A few words explained
@@ -52,7 +56,8 @@ HAN/P1 port only sends readings; the node can't talk back to it.
 | **Key** | The secret that locks and unlocks. Everybody who should read the messages needs the same key. Anyone who has it can read *and* send |
 | **AES-128, AES-192, AES-256** | The lock used. The number is the key length in bits (16, 24 or 32 bytes). All three are considered strong today; a longer key gives more margin for the future |
 | **Plain text** | Not encrypted. Anyone who can listen on the network can read it |
-| **TLS** | The encryption used by `https://` web sites. Here it is available for MQTT and the VSCP link server |
+| **TLS** | The encryption used by `https://` web sites. Here it is available for MQTT, the VSCP link server and the VSCP link client |
+| **HMAC** | A seal on a message, made with a second key. A receiver with that key can tell whether the message really comes from someone who has the key and wasn't changed on the way |
 | **Certificate** and **fingerprint** | With TLS, the node shows a certificate: its ID card. The fingerprint is a short checksum of it. If the fingerprint your program shows matches the one on the node's web page, you are talking to your node and not to an impostor |
 
 ## What is protected, and what isn't
@@ -68,9 +73,9 @@ the internet.
 | ---------- | ----- | ---------------------------------- | ---------- |
 | **Web pages** (`http://`, port 80) | User name and password | **Yes**, including the password, since the pages are not `https://` | Change the password. Only use the web pages on a network you trust |
 | **VSCP link server** (port 9598) | User name and password | **Yes**, including the password, unless TLS is turned on | Change the password. Turn on TLS |
-| **VSCP link client** | Password to the remote server | **Yes**, including the password | Use it only towards servers on your own network |
+| **VSCP link client** | Password to the remote server | **Yes**, including the password, unless TLS is turned on | Turn on [TLS](#encrypting-the-link-client-tls) |
 | **MQTT** | The broker's user name and password | **Yes**, unless TLS is set up | Turn on TLS for brokers outside your home |
-| **UDP and multicast** | None. Receivers that have the key ignore messages that don't decrypt with it | **No**, encrypted with the key (on by default). The heartbeat ("I am here") is always readable | Set your own key; give it only to your own receivers |
+| **UDP and multicast** | None. Receivers that have the key ignore messages that don't decrypt with it. With [HMAC](#authenticated-udp-and-multicast-hmac) on, changed or forged messages are refused | **No**, encrypted with the key (on by default). The heartbeat ("I am here") is readable unless HMAC is on | Set your own key; give it only to your own receivers. Turn on HMAC |
 | **Websockets** | User name and password, sent encrypted with the key | The login: **no**. Events: only if the client sends encrypted frames (ws1 binary) | Change the password and the key |
 | **Firmware upgrade** on the web page | The web password | Yes | Only upgrade on a network you trust |
 
@@ -100,6 +105,44 @@ What the locked box **doesn't** do:
 In practice: encryption keeps neighbours and other devices on your network
 from reading your consumption or faking commands. It is not meant for a
 network you don't trust.
+
+## Authenticated UDP and multicast (HMAC)
+
+Encryption alone has a gap: a box can be *changed* without being opened. A
+listener who flips bits in a recorded message produces a box that opens to
+garbage, or, with some luck, to a slightly different message. The receiver
+only notices if the result happens to fail the checksum inside.
+
+**Authenticate (HMAC)** on the **UDP** and **Multicast** pages closes that
+gap. Each message also gets a seal, made with a second key, the **HMAC key**:
+
+- **A changed or forged message is refused** before it is even opened. Only
+  someone with both keys can make a message the receiver accepts.
+- **The two keys are different.** The HMAC key is 32 random bytes, made by
+  the node on its first start. It is shown on **Configuration → Module**,
+  where you can also set your own (64 hex digits, for example from
+  `openssl rand -hex 32`). The page refuses an HMAC key that is the same as
+  the security key.
+- **Messages are always encrypted** with HMAC on, also the heartbeat, which
+  is otherwise readable by everyone.
+- **Only sealed messages are accepted** with HMAC on. Without HMAC, the node
+  still accepts sealed messages from senders that have its keys.
+
+Receivers need both keys, and must understand the sealed format: a newer
+VSCP daemon, other VSCP devices that support it, or the
+[example receiver](examples.md#_3-receivers) with `HMAC_KEY` set. Turn HMAC
+on when all your receivers can handle it: older receivers ignore sealed
+messages.
+
+What HMAC **doesn't** change: an old message can still be **replayed**. The
+seal proves who made it and that it is unchanged, not when. Receivers should
+still act on a state ("off until told otherwise") rather than on a single
+message.
+
+The sealed format is the VSCP *authenticated frame* (packet version 1):
+`0x55`, a 16-bit word with version 1 and the length, the type byte, the
+AES-CBC encrypted frame, the 16-byte IV, and a 16-byte tag. The tag is the
+first half of HMAC-SHA-256 over everything before it, with the HMAC key.
 
 ## Making a key
 
@@ -189,7 +232,35 @@ encrypt the connection, in the same way as an `https://` web site.
 TLS is **off by default**, so clients that don't support it keep working.
 Factory defaults turn it off again but keep the certificate.
 
-## Backup file
+## Encrypting the link client (TLS)
+
+The [VSCP link client](link-client.md) connects from the node to a remote
+VSCP server and logs in. Without TLS the password and every event can be
+read on the way. Turn on **Use TLS** under **Configuration → VSCP Link
+Client**. The server must use TLS on the port you give.
+
+Then choose how the node checks that it is talking to your server:
+
+| Check | When to use it |
+| ----- | -------------- |
+| **Fingerprint** (default) | The server has its own (self-signed) certificate, as a VSCP daemon or another node usually has. The node connects only if the certificate's fingerprint is the one saved |
+| **Signed by a public certificate authority** | The server has a certificate from a public authority such as Let's Encrypt, and you give its name (not an IP address) as the server |
+| **Don't check** | Only for a test. The connection is encrypted, but anyone in between can pretend to be the server and get the password |
+
+**Setting the fingerprint.** Turn on TLS with the fingerprint check and
+leave the fingerprint empty. The node connects, shows the server's
+fingerprint on the page and refuses to log in. Compare it with the server's
+own fingerprint, for example
+
+```bash
+openssl x509 -in server.crt -noout -fingerprint -sha256
+```
+
+on the server, or the fingerprint shown on another node's VSCP Link Srv
+page. If they match, press **Use this fingerprint** and **Save**. If the
+server later gets a new certificate, the node stops connecting until you
+save the new fingerprint.
+
 
 **Configuration → Backup** saves all settings in a file. The passwords, the
 security key and the MQTT certificates in it are scrambled, so they can't
@@ -219,8 +290,9 @@ them.
 | --------- | ------------- | --------------- |
 | **The web pages are not encrypted** (`http://`, not `https://`) | Another device on your network can read the pages, the settings you save, and the web password as you log in. The pages also show other passwords and the security key in the forms | Use the web pages only on a network you trust. Use a password you don't use anywhere else |
 | **The link server is plain text unless TLS is on** | Without TLS, the login and all events can be read on the network | Turn on [TLS](#encrypting-the-link-server-tls) |
-| **The VSCP link client is always plain text** | When the node connects to a remote VSCP server, the password and events can be read on the way | Use it only towards a server on your own network |
-| **UDP and multicast messages can be replayed** | Someone who records an encrypted message can send the same message again later. Receivers accept it | Make receivers act on a state ("off until told otherwise") rather than on a single message. See [How the encryption works](#how-the-encryption-works) |
+| **The link client is plain text unless TLS is on** | Without TLS, the password to the remote server and all events can be read on the way | Turn on [TLS](#encrypting-the-link-client-tls) with the fingerprint check |
+| **UDP and multicast messages can be changed unless HMAC is on** | Without HMAC, a changed message is only noticed if it fails the checksum inside | Turn on [HMAC](#authenticated-udp-and-multicast-hmac) |
+| **UDP and multicast messages can be replayed** | Someone who records an encrypted message can send the same message again later, also with HMAC on. Receivers accept it | Make receivers act on a state ("off until told otherwise") rather than on a single message. See [How the encryption works](#how-the-encryption-works) |
 | **One shared key** | Every device that has the key can read and send. A stolen receiver gives away the key | Change the key on all devices if one is lost |
 | **The node doesn't require encryption on messages it receives over UDP** | The node accepts unencrypted VSCP events sent to its UDP port. Today it only counts them and doesn't act on them, so no harm is done | Leave UDP off if you don't need it |
 | **The backup file only scrambles secrets** | Anyone with the file can recover the passwords and the key | Keep the file private. See [Backup file](#backup-file) |

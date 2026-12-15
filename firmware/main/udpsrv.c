@@ -64,8 +64,11 @@
 #include "main.h"
 #include "txfilter_store.h"
 #include "udpsrv.h"
+#include "nodeframe.h"
 
 #define BUFFER_SIZE 1024
+
+static nodeframe_ctx_t s_frame_ctx = { .name = "UDP" };
 
 // ============================================================================
 //                              Global Variables
@@ -428,7 +431,6 @@ sendEvent(int sock, struct sockaddr_in udp_addr, const char *pstrev, bool bEncry
 void
 udpsrv_rx_task(void *pvParameters)
 {
-  int rv = 0;
   uint8_t rx_buffer[BUFFER_SIZE];
   int addr_family = (int) pvParameters;
   int ip_protocol = 0;
@@ -590,57 +592,10 @@ udpsrv_rx_task(void *pvParameters)
         ESP_LOGI(TAG, "Received %d bytes", len);
         ESP_LOG_BUFFER_HEX_LEVEL(TAG, rx_buffer, len, ESP_LOG_DEBUG);
 
-        // If encrypted frame decrypt it
-        if (rx_buffer[0] & 0x0F) {
-
-          ESP_LOGI(TAG, "Encrypted frame detected. Type: %d", rx_buffer[0] & 0x0F);
-
-          uint8_t encbuf[BUFFER_SIZE] = { 0 };
-          if (VSCP_ERROR_SUCCESS != vscp_fwhlp_decryptFrame(encbuf,
-                                                            rx_buffer,
-                                                            len - 16,
-                                                            g_persistent.pmk,
-                                                            rx_buffer + len - 16,
-                                                            VSCP_ENCRYPTION_FROM_TYPE_BYTE)) {
-            ESP_LOGE(TAG, "Error decrypting frame. Skipping...");
-            continue;
-          }
-          if (0) {
-            printf("Decrypted frame:\n");
-            printf("Length: %d\n", len);
-            for (int i = 0; i < len; i++) {
-              printf("%02x ", encbuf[i]);
-            }
-            printf("\n");
-          }
-
-          // Copy decrypted frame back to buffer
-          memcpy(rx_buffer, encbuf, len);
-
-        } // encrypted frame
-
-        // vscp_event_ex_t ex;
-        // memset(&ex, 0, sizeof(ex));
-        // if (VSCP_ERROR_SUCCESS != (rv = vscp_fwhlp_getEventExFromFrame(&ex, rx_buffer, len))) {
-        //   fprintf(stderr, "Error reading event from frame. Check encryption key! rv=%d\n", rv);
-        //   continue;
-        // }
-
-        // ESP_LOGI(TAG,
-        //          "Parsed VSCP event from UDP frame: class=%u type=%u size=%u",
-        //          ex.vscp_class,
-        //          ex.vscp_type,
-        //          ex.sizeData);
-
-        // int err = sendto(sock, rx_buffer, len, 0, (struct sockaddr *) &source_addr, sizeof(source_addr));
-        // if (err < 0) {
-        //   ESP_LOGE(TAG, "Error occurred during sending: errno %d", errno);
-        //   break;
-        // }
+        // Classic or authenticated frame. With HMAC on only authenticated
+        // frames are accepted.
         vscp_event_t ev;
-        memset(&ev, 0, sizeof(ev));
-        if (VSCP_ERROR_SUCCESS != (rv = vscp_fwhlp_getEventFromFrame(&ev, rx_buffer, len))) {
-          ESP_LOGE(TAG, "Error reading event from frame. rv=%d", rv);
+        if (!nodeframe_decode(&s_frame_ctx, &ev, (uint8_t *) rx_buffer, len, g_persistent.bUdpHmac)) {
           continue;
         }
 
@@ -695,7 +650,6 @@ udpsrv_rx_task(void *pvParameters)
 void
 udpsrv_tx_task(void *pvParameters)
 {
-  int rv;
 
   (void) pvParameters;
 
@@ -714,61 +668,31 @@ udpsrv_tx_task(void *pvParameters)
       continue;
     }
 
-    uint8_t frame[BUFFER_SIZE] = { 0 };
-    uint16_t len               = vscp_fwhlp_getFrameSizeFromEvent(pev);
-    if (len + 32 > sizeof(frame)) { // Room for AES padding (up to 16) and the IV (16)
-      ESP_LOGE(TAG, "VSCP frame too large: len=%u", len);
-      vscp_fwhlp_deleteEvent(&pev);
-      continue;
-    }
-
     ESP_LOGI(TAG,
              "Received event from queue: class=%u type=%u size=%u",
              pev->vscp_class,
              pev->vscp_type,
              pev->sizeData);
 
-    // Encryption level and key from the Module page when encryption is on.
-    // The low nibble of the first frame byte tells the receiver the algorithm.
-    int encryption = node_frame_encryption(g_persistent.bUdpEncrypt);
-    if (encryption < 0) {
-      static bool s_warned = false;
-      if (!s_warned) {
-        ESP_LOGE(TAG,
-                 "Security key is %u bytes, encryption level %u needs %u: UDP events are not sent. "
-                 "Fix it under Configuration -> Module",
-                 g_persistent.pmkLen,
-                 g_persistent.encryptLvl,
-                 (unsigned) node_key_len(g_persistent.encryptLvl));
-        s_warned = true;
-      }
-      vscp_fwhlp_deleteEvent(&pev);
-      continue;
-    }
-    if (VSCP_ERROR_SUCCESS != (rv = vscp_fwhlp_writeEventToFrame(frame, sizeof(frame), encryption, pev))) {
-      ESP_LOGE(TAG, "Failed to serialize VSCP event to frame rv=%d", rv);
-      vscp_fwhlp_deleteEvent(&pev);
-      continue;
-    }
-
+    // Classic frame (encrypted when on), or an authenticated frame with HMAC on
+    static uint8_t encbuf[BUFFER_SIZE]; // Only this task
+    size_t newlen = nodeframe_encode(&s_frame_ctx,
+                                     encbuf,
+                                     sizeof(encbuf),
+                                     pev,
+                                     g_persistent.bUdpEncrypt,
+                                     g_persistent.bUdpHmac);
     vscp_fwhlp_deleteEvent(&pev);
-
-    size_t newlen               = 0;
-    uint8_t encbuf[BUFFER_SIZE] = { 0 };
-
-    if (0 == (newlen = vscp_fwhlp_encryptFrame(encbuf, frame, len, g_persistent.pmk, NULL, frame[0] & 0x0F))) {
-      ESP_LOGE(TAG, "Error encrypting frame");
+    if (0 == newlen) {
       continue;
     }
-
-    ESP_LOGV(TAG, "Prepared UDP frame (%d bytes) from event. %02X %02X", len, frame[len - 2], frame[len - 1]);
 
     if (ESP_OK != udpsrv_broadcast_message(encbuf, newlen, NULL, 0)) {
       ESP_LOGE(TAG, "Failed to send UDP frame");
       continue;
     }
 
-    ESP_LOGV(TAG, "Sent UDP frame (%d bytes)", len);
+    ESP_LOGV(TAG, "Sent UDP frame (%u bytes)", (unsigned) newlen);
   }
 
   vTaskDelete(NULL);

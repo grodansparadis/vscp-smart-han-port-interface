@@ -57,6 +57,7 @@
 #include <vscp-firmware-helper.h>
 
 #include "multicastsrv.h"
+#include "nodeframe.h"
 
 static const char *TAG = "multicastsrv";
 
@@ -67,6 +68,9 @@ extern vprintf_like_t g_stdLogFunc;
 extern transport_t tr_multicast;
 
 #define VSCP_MULTICAST_BUFFER_SIZE 1024
+
+static nodeframe_ctx_t s_tx_ctx = { .name = "multicast" };
+static nodeframe_ctx_t s_rx_ctx = { .name = "multicast" };
 
 ///////////////////////////////////////////////////////////////////////////////
 // multicast_sendEvent
@@ -181,14 +185,14 @@ extern transport_t tr_multicast;
 // socket - Socket to send event on
 //
 // This function is not used directly but is called from the multicast_tx_task which sends out
-// heartbeat events on a regular basis. The heartbeat is always sent as an unencrypted frame.
+// heartbeat events on a regular basis. The heartbeat is sent unencrypted, or as an authenticated
+// frame when HMAC is on for multicast.
 // is is always sent out on port 9598
 //
 
 static int
 multicast_send_heartbeat(int sock)
 {
-  int32_t rv;
   uint8_t *frame;
   uint16_t len = 0;
   struct sockaddr_in multicast_addr;
@@ -238,17 +242,18 @@ multicast_send_heartbeat(int sock)
     return VSCP_ERROR_SUCCESS;
   }
 
-  len   = vscp_fwhlp_getFrameSizeFromEvent(pev);
-  frame = calloc(1, len);
+  // Plain, so anyone on the network can see the node. With HMAC on it is an
+  // authenticated frame like everything else the node sends, because
+  // receivers that require HMAC (the node itself too) drop plain frames.
+  size_t size = vscp_fwhlp_getFrameSizeFromEvent(pev) + NODEFRAME_OVERHEAD;
+  frame       = calloc(1, size);
   if (NULL == frame) {
     ESP_LOGE(TAG, "Failed to allocate memory for VSCP frame");
     vscp_fwhlp_deleteEvent(&pev);
-    free(frame);
     return VSCP_ERROR_MEMORY;
   }
-
-  if (VSCP_ERROR_SUCCESS != (rv = vscp_fwhlp_writeEventToFrame(frame, len, 0, pev))) {
-    ESP_LOGE(TAG, "Failed to serialize VSCP event to frame rv=%d", rv);
+  len = (uint16_t) nodeframe_encode(&s_tx_ctx, frame, size, pev, false, g_persistent.bMcastHmac);
+  if (0 == len) {
     vscp_fwhlp_deleteEvent(&pev);
     free(frame);
     return VSCP_ERROR_ERROR;
@@ -319,7 +324,6 @@ multicast_tx_task(void *pvParameters)
 {
   (void) pvParameters;
 
-  int rv;
   TickType_t lastHeartbeatSent = 0;
   // struct ip_mreq mc_req;
   struct sockaddr_in multicast_addr;
@@ -388,52 +392,18 @@ multicast_tx_task(void *pvParameters)
              pev->vscp_type,
              pev->sizeData);
 
-    uint8_t frame[VSCP_MULTICAST_BUFFER_SIZE] = { 0 };
-    uint16_t len                              = vscp_fwhlp_getFrameSizeFromEvent(pev);
-    if (len + 32 > sizeof(frame)) { // Room for AES padding (up to 16) and the IV (16)
-      ESP_LOGE(TAG, "VSCP frame too large: len=%u", len);
-      vscp_fwhlp_deleteEvent(&pev);
-      continue;
-    }
-
-    // Encryption level and key from the Module page when encryption is on.
-    // The low nibble of the first frame byte tells the receiver the algorithm.
-    int encryption = node_frame_encryption(g_persistent.bMcastEncrypt);
-    if (encryption < 0) {
-      static bool s_warned = false;
-      if (!s_warned) {
-        ESP_LOGE(TAG,
-                 "Security key is %u bytes, encryption level %u needs %u: multicast events are not sent. "
-                 "Fix it under Configuration -> Module",
-                 g_persistent.pmkLen,
-                 g_persistent.encryptLvl,
-                 (unsigned) node_key_len(g_persistent.encryptLvl));
-        s_warned = true;
-      }
-      vscp_fwhlp_deleteEvent(&pev);
-      continue;
-    }
-    if (VSCP_ERROR_SUCCESS != (rv = vscp_fwhlp_writeEventToFrame(frame, sizeof(frame), encryption, pev))) {
-      ESP_LOGE(TAG, "Failed to serialize VSCP event to frame rv=%d", rv);
-      vscp_fwhlp_deleteEvent(&pev);
-      continue;
-    }
-
+    // Classic frame (encrypted when on), or an authenticated frame with HMAC on
+    static uint8_t encbuf[VSCP_MULTICAST_BUFFER_SIZE]; // Only this task
+    size_t newlen = nodeframe_encode(&s_tx_ctx,
+                                     encbuf,
+                                     sizeof(encbuf),
+                                     pev,
+                                     g_persistent.bMcastEncrypt,
+                                     g_persistent.bMcastHmac);
     vscp_fwhlp_deleteEvent(&pev);
-
-    size_t newlen                              = 0;
-    uint8_t encbuf[VSCP_MULTICAST_BUFFER_SIZE] = { 0 };
-
-    if (0 == (newlen = vscp_fwhlp_encryptFrame(encbuf, frame, len, g_persistent.pmk, NULL, frame[0] & 0x0F))) {
-      ESP_LOGE(TAG, "Error encrypting frame");
+    if (0 == newlen) {
       continue;
     }
-
-    ESP_LOGI(TAG,
-             "Prepared Multicast frame (%d bytes) from event. %02X %02X",
-             len,
-             frame[len - 2],
-             frame[len - 1]);
 
     ssize_t sent = sendto(sock, encbuf, newlen, 0, (struct sockaddr *) &multicast_addr, sizeof(multicast_addr));
     if (sent != (ssize_t) newlen) {
@@ -441,7 +411,7 @@ multicast_tx_task(void *pvParameters)
       continue;
     }
 
-    ESP_LOGI(TAG, "Sent Multicast frame (%d bytes)", len);
+    ESP_LOGI(TAG, "Sent Multicast frame (%u bytes)", (unsigned) newlen);
 
     // vTaskDelay(pdMS_TO_TICKS(10000)); // Send heartbeat every 10 seconds
   }
@@ -539,37 +509,10 @@ multicast_rx_task(void *pvParameters)
              ntohs(from_addr.sin_port));
     ESP_LOG_BUFFER_HEX_LEVEL(TAG, buf, len, ESP_LOG_VERBOSE);
 
-    // If encrypted frame decrypt it
-    if (buf[0] & 0x0F) {
-
-      if (1) {
-        ESP_LOGI(TAG, "Encrypted frame detected. Type: %d", buf[0] & 0x0F);
-      }
-
-      uint8_t encbuf[VSCP_MULTICAST_BUFFER_SIZE] = { 0 };
-      if (VSCP_ERROR_SUCCESS != vscp_fwhlp_decryptFrame(encbuf,
-                                                        buf,
-                                                        len - 16,
-                                                        g_persistent.pmk,
-                                                        buf + len - 16,
-                                                        VSCP_ENCRYPTION_FROM_TYPE_BYTE)) {
-        ESP_LOGE(TAG, "Error decrypting frame.");
-        continue;
-      }
-      if (1) {
-        ESP_LOGV(TAG, "Decrypted frame: Length: %d", len);
-        ESP_LOG_BUFFER_HEX_LEVEL(TAG, encbuf, len, ESP_LOG_VERBOSE);
-      }
-
-      // Copy decrypted frame back to buffer
-      memcpy(buf, encbuf, len);
-
-    } // encrypted
-
+    // Classic or authenticated frame. With HMAC on only authenticated frames
+    // are accepted. (The node's own heartbeat comes back here too.)
     vscp_event_t ev;
-    memset(&ev, 0, sizeof(ev));
-    if (VSCP_ERROR_SUCCESS != (rv = vscp_fwhlp_getEventFromFrame(&ev, buf, len))) {
-      ESP_LOGE(TAG, "Error reading event from frame. rv=%d", rv);
+    if (!nodeframe_decode(&s_rx_ctx, &ev, (uint8_t *) buf, len, g_persistent.bMcastHmac)) {
       continue;
     }
 

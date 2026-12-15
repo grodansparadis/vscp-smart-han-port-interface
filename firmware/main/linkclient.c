@@ -29,6 +29,7 @@
   SOFTWARE.
 */
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdbool.h>
 #include <fcntl.h>
@@ -48,6 +49,11 @@
 #include <lwip/netdb.h>
 #include <lwip/sockets.h>
 
+#include <esp_crt_bundle.h>
+#include <mbedtls/ssl.h>
+#include <mbedtls/x509_crt.h>
+#include <psa/crypto.h>
+
 #include <vscp.h>
 #include <vscp-firmware-helper.h>
 
@@ -57,7 +63,7 @@
 #define TAG "linkcli"
 
 #define LC_LINE_MAX    (512 * 4 + 160) // Longest event line (512 data bytes)
-#define TASK_STACK  4096
+#define TASK_STACK  8192 // TLS handshake needs more than plain TCP
 
 extern node_persistent_config_t g_persistent;
 extern transport_t tr_linkclient;
@@ -73,7 +79,16 @@ static struct {
   uint32_t errors;
   uint32_t connects;
   char last_error[96];
+  bool tls;                         // Connected with TLS
+  char fingerprint[LINKCLI_FP_MAX]; // SHA-256 of the server certificate, last TLS handshake
 } s_stat;
+
+// TLS state (task only)
+static bool s_tls_on = false; // This connection uses TLS
+static mbedtls_ssl_context s_ssl;
+static mbedtls_ssl_config s_conf;
+static char s_peer_fp[LINKCLI_FP_MAX]; // Fingerprint seen in the handshake
+static bool s_fp_mismatch = false;
 
 // Socket state (task only)
 static int s_sock = -1;
@@ -374,9 +389,12 @@ linkclient_parse_event(vscp_event_t *pev, const char *line)
 // Socket helpers
 //
 
+static void tls_end(bool notify);
+
 static void
 disconnect(void)
 {
+  tls_end(s_sock >= 0);
   if (s_sock >= 0) {
     shutdown(s_sock, SHUT_RDWR);
     close(s_sock);
@@ -384,6 +402,241 @@ disconnect(void)
   s_sock = -1;
   s_rlen = 0;
   set_connected(false, NULL);
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// TLS
+//
+
+// mbedTLS I/O on the connected socket. The socket has send and receive
+// timeouts, so a call never blocks for long.
+static int
+bio_send(void *ctx, const unsigned char *buf, size_t len)
+{
+  int n = send(*(int *) ctx, buf, len, 0);
+  if (n < 0) {
+    return ((EAGAIN == errno) || (EWOULDBLOCK == errno)) ? MBEDTLS_ERR_SSL_WANT_WRITE : MBEDTLS_ERR_SSL_INTERNAL_ERROR;
+  }
+  return n;
+}
+
+static int
+bio_recv(void *ctx, unsigned char *buf, size_t len)
+{
+  int n = recv(*(int *) ctx, buf, len, 0);
+  if (n < 0) {
+    return ((EAGAIN == errno) || (EWOULDBLOCK == errno)) ? MBEDTLS_ERR_SSL_WANT_READ : MBEDTLS_ERR_SSL_INTERNAL_ERROR;
+  }
+  if (0 == n) {
+    return MBEDTLS_ERR_SSL_CONN_EOF;
+  }
+  return n;
+}
+
+// "AA:BB:..." from 32 bytes
+static void
+fp_format(char *out, const uint8_t *hash)
+{
+  for (int i = 0; i < 32; i++) {
+    sprintf(out + 3 * i, "%02X%s", hash[i], (i < 31) ? ":" : "");
+  }
+}
+
+// Compare a typed fingerprint with a formatted one: hex digits only, case
+// does not matter (":", spaces and "SHA256 Fingerprint=" are ignored)
+static bool
+fp_equal(const char *typed, const char *seen)
+{
+  char a[65], b[65];
+  size_t na = 0, nb = 0;
+  const char *t = strchr(typed, '=');
+  for (t = t ? t + 1 : typed; *t && (na < 64); t++) {
+    if (isxdigit((unsigned char) *t)) {
+      a[na++] = (char) toupper((unsigned char) *t);
+    }
+  }
+  for (const char *p = seen; *p && (nb < 64); p++) {
+    if (isxdigit((unsigned char) *p)) {
+      b[nb++] = *p;
+    }
+  }
+  return (64 == na) && (64 == nb) && (0 == memcmp(a, b, 64));
+}
+
+// Certificate check for the fingerprint and "don't check" modes. Called for
+// each certificate of the server's chain, the server's own last (depth 0).
+// The chain, names and dates don't matter here: only the pinned fingerprint.
+static int
+verify_cb(void *ctx, mbedtls_x509_crt *crt, int depth, uint32_t *flags)
+{
+  (void) ctx;
+  *flags = 0;
+  if (0 != depth) {
+    return 0;
+  }
+
+  uint8_t hash[32];
+  size_t hlen = 0;
+  if ((PSA_SUCCESS != psa_hash_compute(PSA_ALG_SHA_256, crt->raw.p, crt->raw.len, hash, sizeof(hash), &hlen)) ||
+      (32 != hlen)) {
+    *flags = MBEDTLS_X509_BADCERT_OTHER;
+    return 0;
+  }
+  fp_format(s_peer_fp, hash);
+
+  if ((LINKCLI_CHECK_FINGERPRINT == g_persistent.linkCliCheck) && !fp_equal(g_persistent.linkCliFp, s_peer_fp)) {
+    s_fp_mismatch = true;
+    *flags        = MBEDTLS_X509_BADCERT_OTHER;
+  }
+  return 0;
+}
+
+static void
+tls_end(bool notify)
+{
+  if (!s_tls_on) {
+    return;
+  }
+  if (notify) {
+    mbedtls_ssl_close_notify(&s_ssl);
+  }
+  mbedtls_ssl_free(&s_ssl);
+  mbedtls_ssl_config_free(&s_conf);
+  s_tls_on = false;
+}
+
+// TLS handshake on the connected socket. Returns false (reason set) if the
+// server can't be used.
+static bool
+tls_start(const char *host)
+{
+  int ret;
+  int check = g_persistent.linkCliCheck;
+
+  // Fingerprint mode without a saved fingerprint: the handshake still runs,
+  // so the server's fingerprint is learned and shown, and then refused.
+
+  if (PSA_SUCCESS != psa_crypto_init()) {
+    set_error("TLS: crypto init failed");
+    return false;
+  }
+
+  mbedtls_ssl_init(&s_ssl);
+  mbedtls_ssl_config_init(&s_conf);
+  s_tls_on      = true; // From here tls_end() frees
+  s_peer_fp[0]  = '\0';
+  s_fp_mismatch = false;
+
+  if (0 != (ret = mbedtls_ssl_config_defaults(&s_conf,
+                                              MBEDTLS_SSL_IS_CLIENT,
+                                              MBEDTLS_SSL_TRANSPORT_STREAM,
+                                              MBEDTLS_SSL_PRESET_DEFAULT))) {
+    set_error("TLS: setup failed (-0x%04X)", (unsigned) -ret);
+    return false;
+  }
+
+  if (LINKCLI_CHECK_CA == check) {
+    // Signed by a public certificate authority, name must match the host
+    mbedtls_ssl_conf_authmode(&s_conf, MBEDTLS_SSL_VERIFY_REQUIRED);
+    if (ESP_OK != esp_crt_bundle_attach(&s_conf)) {
+      set_error("TLS: no certificate bundle");
+      return false;
+    }
+  }
+  else {
+    // Fingerprint, or no check: verify_cb decides
+    mbedtls_ssl_conf_authmode(&s_conf, MBEDTLS_SSL_VERIFY_REQUIRED);
+    mbedtls_ssl_conf_verify(&s_conf, verify_cb, NULL);
+  }
+
+  if ((0 != (ret = mbedtls_ssl_setup(&s_ssl, &s_conf))) || (0 != (ret = mbedtls_ssl_set_hostname(&s_ssl, host)))) {
+    set_error("TLS: setup failed (-0x%04X)", (unsigned) -ret);
+    return false;
+  }
+  mbedtls_ssl_set_bio(&s_ssl, &s_sock, bio_send, bio_recv, NULL);
+
+  int64_t end = esp_timer_get_time() / 1000 + 2 * LINKCLIENT_TIMEOUT_MS;
+  while (0 != (ret = mbedtls_ssl_handshake(&s_ssl))) {
+    if (((MBEDTLS_ERR_SSL_WANT_READ != ret) && (MBEDTLS_ERR_SSL_WANT_WRITE != ret)) ||
+        (esp_timer_get_time() / 1000 > end)) {
+      break;
+    }
+  }
+
+  // Keep the fingerprint for the status, also when the check failed
+  if ((NULL != s_mutex) && (pdTRUE == xSemaphoreTake(s_mutex, pdMS_TO_TICKS(100)))) {
+    strcpy(s_stat.fingerprint, s_peer_fp);
+    xSemaphoreGive(s_mutex);
+  }
+
+  if (0 != ret) {
+    if (s_fp_mismatch) {
+      if ('\0' == g_persistent.linkCliFp[0]) {
+        set_error("TLS: no fingerprint set. The server's is shown below: check it and save it");
+      }
+      else {
+        set_error("TLS: the server's fingerprint doesn't match the one saved");
+      }
+    }
+    else if (MBEDTLS_ERR_X509_CERT_VERIFY_FAILED == ret) {
+      char info[80];
+      mbedtls_x509_crt_verify_info(info, sizeof(info), "", mbedtls_ssl_get_verify_result(&s_ssl));
+      char *nl = strchr(info, '\n');
+      if (NULL != nl) {
+        *nl = '\0';
+      }
+      set_error("TLS: certificate not accepted: %s", info);
+    }
+    else {
+      set_error("TLS handshake failed (-0x%04X)", (unsigned) -ret);
+    }
+    return false;
+  }
+
+  if (LINKCLI_CHECK_NONE == check) {
+    ESP_LOGW(TAG, "TLS without checking the server (fingerprint %s)", s_peer_fp);
+  }
+  return true;
+}
+
+static int
+conn_send(const void *buf, size_t len)
+{
+  if (!s_tls_on) {
+    return send(s_sock, buf, len, 0);
+  }
+  int64_t end = esp_timer_get_time() / 1000 + LINKCLIENT_TIMEOUT_MS;
+  for (;;) {
+    int n = mbedtls_ssl_write(&s_ssl, buf, len);
+    if (n >= 0) {
+      return n;
+    }
+    if (((MBEDTLS_ERR_SSL_WANT_READ != n) && (MBEDTLS_ERR_SSL_WANT_WRITE != n)) || (esp_timer_get_time() / 1000 > end)) {
+      return -1;
+    }
+  }
+}
+
+// Bytes read, 0 if nothing yet (TLS), -1 on error or close
+static int
+conn_recv(void *buf, size_t len)
+{
+  if (!s_tls_on) {
+    int n = recv(s_sock, buf, len, 0);
+    return (n > 0) ? n : -1;
+  }
+  int n = mbedtls_ssl_read(&s_ssl, buf, len);
+  if (n > 0) {
+    return n;
+  }
+  if ((MBEDTLS_ERR_SSL_WANT_READ == n) || (MBEDTLS_ERR_SSL_WANT_WRITE == n)
+#ifdef MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET
+      || (MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET == n)
+#endif
+  ) {
+    return 0;
+  }
+  return -1; // 0 = closed, or an error
 }
 
 // Read one line (CR/LF removed) into s_line. Returns false on timeout or error.
@@ -416,37 +669,44 @@ read_line(int timeout_ms)
       return false;
     }
 
-    fd_set rfds;
-    FD_ZERO(&rfds);
-    FD_SET(s_sock, &rfds);
-    struct timeval tv = { .tv_sec = left / 1000, .tv_usec = (left % 1000) * 1000 };
-    int rv            = select(s_sock + 1, &rfds, NULL, NULL, &tv);
-    if (rv <= 0) {
-      return false;
+    // TLS may hold decrypted bytes already: no need to wait for the socket
+    if (!s_tls_on || (0 == mbedtls_ssl_get_bytes_avail(&s_ssl))) {
+      fd_set rfds;
+      FD_ZERO(&rfds);
+      FD_SET(s_sock, &rfds);
+      struct timeval tv = { .tv_sec = left / 1000, .tv_usec = (left % 1000) * 1000 };
+      int rv            = select(s_sock + 1, &rfds, NULL, NULL, &tv);
+      if (rv <= 0) {
+        return false;
+      }
     }
 
-    int n = recv(s_sock, s_rbuf + s_rlen, sizeof(s_rbuf) - s_rlen, 0);
-    if (n <= 0) {
+    int n = conn_recv(s_rbuf + s_rlen, sizeof(s_rbuf) - s_rlen);
+    if (n < 0) {
       return false; // Closed or error
     }
-    s_rlen += (size_t) n;
+    s_rlen += (size_t) n; // 0: a TLS record without application data yet
   }
 }
 
 static bool
-send_line(const char *line)
+send_all(const char *p, size_t len)
 {
-  size_t len = strlen(line);
-  const char *p = line;
   while (len) {
-    int n = send(s_sock, p, len, 0);
+    int n = conn_send(p, len);
     if (n <= 0) {
       return false;
     }
     p += n;
     len -= (size_t) n;
   }
-  return 2 == send(s_sock, "\r\n", 2, 0);
+  return true;
+}
+
+static bool
+send_line(const char *line)
+{
+  return send_all(line, strlen(line)) && send_all("\r\n", 2);
 }
 
 // Read lines until "+OK..." (true) or "-OK..." (false). Other lines are
@@ -537,6 +797,11 @@ connect_server(const char *host, uint16_t port)
   setsockopt(s_sock, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
   struct timeval stv = { .tv_sec = LINKCLIENT_TIMEOUT_MS / 1000, .tv_usec = 0 };
   setsockopt(s_sock, SOL_SOCKET, SO_SNDTIMEO, &stv, sizeof(stv));
+  setsockopt(s_sock, SOL_SOCKET, SO_RCVTIMEO, &stv, sizeof(stv)); // TLS reads must not hang
+
+  if (g_persistent.linkCliTls && !tls_start(host)) {
+    return false; // disconnect() closes the socket
+  }
   return true;
 }
 
@@ -721,6 +986,13 @@ linkclient_status_json(void)
     cJSON_AddNumberToObject(root, "connects", s_stat.connects);
     cJSON_AddNumberToObject(root, "overruns", tr_linkclient.overruns);
     cJSON_AddStringToObject(root, "last-error", s_stat.last_error);
+    cJSON_AddBoolToObject(root, "tls", g_persistent.linkCliTls);
+    cJSON_AddStringToObject(root,
+                            "check",
+                            (LINKCLI_CHECK_CA == g_persistent.linkCliCheck)     ? "ca"
+                            : (LINKCLI_CHECK_NONE == g_persistent.linkCliCheck) ? "none"
+                                                                                : "fingerprint");
+    cJSON_AddStringToObject(root, "server-fingerprint", g_persistent.linkCliTls ? s_stat.fingerprint : "");
     xSemaphoreGive(s_mutex);
   }
 

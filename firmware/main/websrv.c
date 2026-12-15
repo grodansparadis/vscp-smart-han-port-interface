@@ -2419,6 +2419,7 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddNumberToObject(persistent, "encryptLvl", g_persistent.encryptLvl);
   backup_add_encrypted_blob_field(persistent, "pmk", g_persistent.pmk, g_persistent.pmkLen);
   cJSON_AddNumberToObject(persistent, "pmkLen", g_persistent.pmkLen);
+  backup_add_encrypted_blob_field(persistent, "hmacKey", g_persistent.hmacKey, sizeof(g_persistent.hmacKey));
   cJSON_AddNumberToObject(persistent, "bootCnt", g_persistent.bootCnt);
 
   cJSON_AddNumberToObject(persistent, "nSent", g_persistent.nSent);
@@ -2462,6 +2463,9 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddStringToObject(persistent, "linkCliUser", g_persistent.linkCliUser);
   backup_add_encrypted_str_field(persistent, "linkCliPw", g_persistent.linkCliPw);
   cJSON_AddNumberToObject(persistent, "linkCliRx", g_persistent.linkCliRx);
+  cJSON_AddNumberToObject(persistent, "linkCliTls", g_persistent.linkCliTls);
+  cJSON_AddNumberToObject(persistent, "linkCliCheck", g_persistent.linkCliCheck);
+  cJSON_AddStringToObject(persistent, "linkCliFp", g_persistent.linkCliFp);
 
   cJSON_AddNumberToObject(persistent, "enableMqtt", g_persistent.enableMqtt);
   cJSON_AddNumberToObject(persistent, "enableMqttTls", g_persistent.enableMqttTls);
@@ -2485,6 +2489,7 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddNumberToObject(persistent, "multicastPort", g_persistent.multicastPort);
   cJSON_AddNumberToObject(persistent, "multicastTtl", g_persistent.multicastTtl);
   cJSON_AddNumberToObject(persistent, "bMcastEncrypt", g_persistent.bMcastEncrypt);
+  cJSON_AddNumberToObject(persistent, "bMcastHmac", g_persistent.bMcastHmac);
   cJSON_AddNumberToObject(persistent, "bHeartbeat", g_persistent.bHeartbeat);
 
   cJSON_AddNumberToObject(persistent, "enableUdpRx", g_persistent.enableUdpRx);
@@ -2492,6 +2497,7 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddStringToObject(persistent, "udpUrl", g_persistent.udpUrl);
   cJSON_AddNumberToObject(persistent, "udpPort", g_persistent.udpPort);
   cJSON_AddNumberToObject(persistent, "bUdpEncrypt", g_persistent.bUdpEncrypt);
+  cJSON_AddNumberToObject(persistent, "bUdpHmac", g_persistent.bUdpHmac);
 
   cJSON_AddNumberToObject(persistent, "enableWebsock", g_persistent.enableWebsock);
   cJSON_AddNumberToObject(persistent, "websockPort", g_persistent.websockPort);
@@ -2662,6 +2668,7 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_str(g_nvsHandle, "nodeName", g_persistent.nodeName);
   rv |= nvs_set_blob(g_nvsHandle, "guid", g_persistent.guid, sizeof(g_persistent.guid));
   rv |= nvs_set_blob(g_nvsHandle, "pmk", g_persistent.pmk, g_persistent.pmkLen);
+  rv |= nvs_set_blob(g_nvsHandle, "hmacKey", g_persistent.hmacKey, sizeof(g_persistent.hmacKey));
   rv |= nvs_set_u8(g_nvsHandle, "encryptLvl", g_persistent.encryptLvl);
   rv |= nvs_set_u8(g_nvsHandle, "zone", g_persistent.nodeZone);
   rv |= nvs_set_u8(g_nvsHandle, "subzone", g_persistent.nodeSubzone);
@@ -2706,6 +2713,9 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_str(g_nvsHandle, "linkCliUser", g_persistent.linkCliUser);
   rv |= nvs_set_str(g_nvsHandle, "linkCliPw", g_persistent.linkCliPw);
   rv |= nvs_set_u8(g_nvsHandle, "linkCliRx", g_persistent.linkCliRx);
+  rv |= nvs_set_u8(g_nvsHandle, "linkCliTls", g_persistent.linkCliTls);
+  rv |= nvs_set_u8(g_nvsHandle, "linkCliCheck", g_persistent.linkCliCheck);
+  rv |= nvs_set_str(g_nvsHandle, "linkCliFp", g_persistent.linkCliFp);
 
   rv |= nvs_set_u8(g_nvsHandle, "enableMqtt", g_persistent.enableMqtt);
   rv |= nvs_set_u8(g_nvsHandle, "enableMqttTls", g_persistent.enableMqttTls);
@@ -2729,6 +2739,7 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_u16(g_nvsHandle, "multicastPort", g_persistent.multicastPort);
   rv |= nvs_set_u8(g_nvsHandle, "multicastTtl", g_persistent.multicastTtl);
   rv |= nvs_set_u8(g_nvsHandle, "bMcastEncrypt", g_persistent.bMcastEncrypt);
+  rv |= nvs_set_u8(g_nvsHandle, "bMcastHmac", g_persistent.bMcastHmac);
   rv |= nvs_set_u8(g_nvsHandle, "bMcastHbeat", g_persistent.bHeartbeat);
 
   rv |= nvs_set_u8(g_nvsHandle, "enableUdpRx", g_persistent.enableUdpRx);
@@ -2736,6 +2747,7 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_str(g_nvsHandle, "udpUrl", g_persistent.udpUrl);
   rv |= nvs_set_u16(g_nvsHandle, "udpPort", g_persistent.udpPort);
   rv |= nvs_set_u8(g_nvsHandle, "bUdpEncrypt", g_persistent.bUdpEncrypt);
+  rv |= nvs_set_u8(g_nvsHandle, "bUdpHmac", g_persistent.bUdpHmac);
 
   rv |= nvs_set_u8(g_nvsHandle, "enableWebsock", g_persistent.enableWebsock);
   rv |= nvs_set_u16(g_nvsHandle, "websockPort", g_persistent.websockPort);
@@ -2933,6 +2945,21 @@ do_config_restore_post_handler(httpd_req_t *req)
       }
     }
   }
+  // HMAC key: 32 bytes, missing in backups from before it existed
+  {
+    const cJSON *jh = cJSON_GetObjectItemCaseSensitive(persistent, "hmacKey");
+    if (cJSON_IsString(jh) && (NULL != jh->valuestring)) {
+      uint8_t key[sizeof(g_persistent.hmacKey)] = { 0 };
+      size_t keylen                             = 0;
+      if (backup_decrypt_from_hex("hmacKey", jh->valuestring, key, sizeof(key), &keylen) &&
+          (sizeof(key) == keylen)) {
+        memcpy(g_persistent.hmacKey, key, sizeof(g_persistent.hmacKey));
+      }
+      else {
+        ESP_LOGW(TAG, "Backup HMAC key not restored, keeping the current key");
+      }
+    }
+  }
   backup_json_get_u32(persistent, "bootCnt", &g_persistent.bootCnt);
   backup_json_get_u8(persistent, "logType", &g_persistent.logType);
   backup_json_get_u8(persistent, "logLevel", &g_persistent.logLevel);
@@ -2976,6 +3003,12 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_str(persistent, "linkCliUser", g_persistent.linkCliUser, sizeof(g_persistent.linkCliUser));
   backup_json_get_secret_str(persistent, "linkCliPw", g_persistent.linkCliPw, sizeof(g_persistent.linkCliPw));
   backup_json_get_u8(persistent, "linkCliRx", &g_persistent.linkCliRx);
+  backup_json_get_u8(persistent, "linkCliTls", &g_persistent.linkCliTls);
+  backup_json_get_u8(persistent, "linkCliCheck", &g_persistent.linkCliCheck);
+  if (g_persistent.linkCliCheck > LINKCLI_CHECK_NONE) {
+    g_persistent.linkCliCheck = LINKCLI_CHECK_FINGERPRINT;
+  }
+  backup_json_get_str(persistent, "linkCliFp", g_persistent.linkCliFp, sizeof(g_persistent.linkCliFp));
   backup_json_get_u8(persistent, "enableMqtt", &g_persistent.enableMqtt);
   backup_json_get_u8(persistent, "enableMqttTls", &g_persistent.enableMqttTls);
   backup_json_get_str(persistent, "mqttUrl", g_persistent.mqttUrl, sizeof(g_persistent.mqttUrl));
@@ -2999,12 +3032,14 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_u16(persistent, "multicastPort", &g_persistent.multicastPort);
   backup_json_get_u8(persistent, "multicastTtl", &g_persistent.multicastTtl);
   backup_json_get_u8(persistent, "bMcastEncrypt", &g_persistent.bMcastEncrypt);
+  backup_json_get_u8(persistent, "bMcastHmac", &g_persistent.bMcastHmac);
   backup_json_get_u8(persistent, "bHeartbeat", &g_persistent.bHeartbeat);
   backup_json_get_u8(persistent, "enableUdpRx", &g_persistent.enableUdpRx);
   backup_json_get_u8(persistent, "enableUdpTx", &g_persistent.enableUdpTx);
   backup_json_get_str(persistent, "udpUrl", g_persistent.udpUrl, sizeof(g_persistent.udpUrl));
   backup_json_get_u16(persistent, "udpPort", &g_persistent.udpPort);
   backup_json_get_u8(persistent, "bUdpEncrypt", &g_persistent.bUdpEncrypt);
+  backup_json_get_u8(persistent, "bUdpHmac", &g_persistent.bUdpHmac);
   backup_json_get_u8(persistent, "enableWebsock", &g_persistent.enableWebsock);
   backup_json_get_u16(persistent, "websockPort", &g_persistent.websockPort);
   backup_json_get_u8(persistent, "obEnable", &g_persistent.obEnable);
@@ -3174,6 +3209,22 @@ config_module_get_handler(httpd_req_t *req)
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
   free(pmkstr);
 
+  // HMAC key for authenticated UDP/multicast frames. Shown as stars like the
+  // security key; an empty field keeps the key.
+  {
+    char hmacstr[2 * sizeof(g_persistent.hmacKey) + 1];
+    for (size_t i = 0; i < sizeof(g_persistent.hmacKey); i++) {
+      sprintf(hmacstr + 2 * i, "%02X", g_persistent.hmacKey[i]);
+    }
+    sprintf(buf,
+            "HMAC key, 64 hex digits <small style=\"display:inline;margin:0\">(for authenticated UDP and multicast, "
+            "made at random on the first start, must differ from the security key)</small>:"
+            "<input type=\"password\" name=\"hmackey\" maxlength=\"64\" pattern=\"[0-9A-Fa-f]{64}\" "
+            "title=\"64 hex digits\" value=\"%s\" >",
+            hmacstr);
+    httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  }
+
   sprintf(buf,
           "Module zone:<input type=\"text\" name=\"zone\" maxlength=\"32\" size=\"20\" value=\"%d\" >",
           g_persistent.nodeZone);
@@ -3303,6 +3354,31 @@ do_config_module_get_handler(httpd_req_t *req)
           key_err = "Unknown encryption level";
         }
       }
+      // HMAC key: 64 hex digits, not the same as the security key
+      uint8_t newhmac[sizeof(g_persistent.hmacKey)];
+      bool have_hmac = false;
+      memcpy(newhmac, g_persistent.hmacKey, sizeof(newhmac));
+      if ((NULL == key_err) && (ESP_OK == httpd_query_key_value(buf, "hmackey", param, WEBPAGE_PARAM_SIZE)) &&
+          ('\0' != param[0])) {
+        size_t nhex = strlen(param);
+        for (size_t i = 0; i < nhex; i++) {
+          if (!isxdigit((unsigned char) param[i])) {
+            nhex = 0;
+            break;
+          }
+        }
+        if ((64 != nhex) || (32 != vscp_fwhlp_hex2bin(newhmac, sizeof(newhmac), param))) {
+          key_err = "The HMAC key must be 64 hex digits (32 bytes)";
+        }
+        else {
+          have_hmac = true;
+        }
+      }
+      if ((NULL == key_err) && (32 == newkeylen) &&
+          (0 == memcmp(have_key ? newkey : g_persistent.pmk, newhmac, sizeof(newhmac)))) {
+        key_err = "The HMAC key must not be the same as the security key";
+      }
+
       if ((NULL == key_err) && (VSCP_ENCRYPTION_NONE != newlvl) && (node_key_len(newlvl) != (size_t) newkeylen)) {
         key_err = (VSCP_ENCRYPTION_AES128 == newlvl)   ? "AES-128 needs a key of 32 hex digits (16 bytes)"
                   : (VSCP_ENCRYPTION_AES192 == newlvl) ? "AES-192 needs a key of 48 hex digits (24 bytes)"
@@ -3355,6 +3431,13 @@ do_config_module_get_handler(httpd_req_t *req)
         rv                  = nvs_set_blob(g_nvsHandle, "pmk", g_persistent.pmk, g_persistent.pmkLen);
         if (rv != ESP_OK) {
           ESP_LOGE(TAG, "Failed to write node pmk to nvs. rv=%d", rv);
+        }
+      }
+      if (have_hmac) {
+        memcpy(g_persistent.hmacKey, newhmac, sizeof(g_persistent.hmacKey));
+        rv = nvs_set_blob(g_nvsHandle, "hmacKey", g_persistent.hmacKey, sizeof(g_persistent.hmacKey));
+        if (rv != ESP_OK) {
+          ESP_LOGE(TAG, "Failed to write the HMAC key to nvs. rv=%d", rv);
         }
       }
       g_persistent.encryptLvl = newlvl;
@@ -5016,6 +5099,13 @@ config_multicast_get_handler(httpd_req_t *req)
   sprintf(buf, "%s><label for=\"lr\"> Enable Encryption</label>", g_persistent.bMcastEncrypt ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
+  // bMcastHmac
+  sprintf(buf,
+          "<br><input type=\"checkbox\" name=\"bMcastHmac\" value=\"true\" %s><label> Authenticate (HMAC)</label>"
+          "<br><small style=\"display:inline;margin:0\">With HMAC only authenticated frames are sent and accepted. They are always encrypted, and receivers need the security key and the HMAC key from the Module page.</small>",
+          g_persistent.bMcastHmac ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
   // bMcastHbeat
   sprintf(buf, "<br><input type=\"checkbox\" name=\"bMcastHbeat\" value=\"true\" ");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
@@ -5144,6 +5234,13 @@ do_config_multicast_get_handler(httpd_req_t *req)
         ESP_LOGE(TAG, "Failed to update multicast encryption enable [%s]", esp_err_to_name(rv));
       }
 
+      // Authenticated frames (HMAC)
+      g_persistent.bMcastHmac = (ESP_OK == httpd_query_key_value(buf, "bMcastHmac", param, WEBPAGE_PARAM_SIZE)) &&
+                                (NULL != strstr(param, "true"));
+      if (ESP_OK != nvs_set_u8(g_nvsHandle, "bMcastHmac", g_persistent.bMcastHmac)) {
+        ESP_LOGE(TAG, "Failed to update multicast HMAC enable");
+      }
+
       // bMcastHbeat
       if (ESP_OK == (rv = httpd_query_key_value(buf, "bMcastHbeat", param, WEBPAGE_PARAM_SIZE))) {
         ESP_LOGD(TAG, "Found query parameter => bMcastHbeat=%s", param);
@@ -5251,6 +5348,13 @@ config_udp_get_handler(httpd_req_t *req)
   sprintf(buf, "<input type=\"checkbox\" name=\"enableencryption\" value=\"true\" ");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
   sprintf(buf, "%s><label for=\"lr\"> Enable Encryption</label>", g_persistent.bUdpEncrypt ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  // bUdpHmac
+  sprintf(buf,
+          "<br><input type=\"checkbox\" name=\"hmac\" value=\"true\" %s><label> Authenticate (HMAC)</label>"
+          "<br><small style=\"display:inline;margin:0\">With HMAC only authenticated frames are sent and accepted. They are always encrypted, and receivers need the security key and the HMAC key from the Module page.</small>",
+          g_persistent.bUdpHmac ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf, "<button class=\"bgrn bgrn:hover\">Save</button></fieldset></form></div>");
@@ -5374,6 +5478,13 @@ do_config_udp_get_handler(httpd_req_t *req)
       nvs_set_u8(g_nvsHandle, "bUdpEncrypt", g_persistent.bUdpEncrypt);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to update UDP encryption enable [%s]", esp_err_to_name(rv));
+      }
+
+      // Authenticated frames (HMAC)
+      g_persistent.bUdpHmac = (ESP_OK == httpd_query_key_value(buf, "hmac", param, WEBPAGE_PARAM_SIZE)) &&
+                              (NULL != strstr(param, "true"));
+      if (ESP_OK != nvs_set_u8(g_nvsHandle, "bUdpHmac", g_persistent.bUdpHmac)) {
+        ESP_LOGE(TAG, "Failed to update UDP HMAC enable");
       }
 
       rv = nvs_commit(g_nvsHandle);
@@ -6333,15 +6444,22 @@ config_linkcli_get_handler(httpd_req_t *req)
   httpd_resp_sendstr_chunk(
     req,
     "<div id='lcstat' style='margin:0 0 1em 0;padding:.5em;border:1px solid #888;border-radius:4px'>"
-    "Status: <b id='lcstate'>&hellip;</b><br><small id='lcinfo'></small></div>"
+    "Status: <b id='lcstate'>&hellip;</b><br><small id='lcinfo'></small>"
+    "<div id='lcfpbox' style='display:none;margin-top:.5em'><small>Server certificate fingerprint (SHA-256):<br>"
+    "<code id='lcfp' style='word-break:break-all'></code></small><br>"
+    "<button type='button' class='byell' id='lcuse' style='margin-top:.4em'>Use this fingerprint</button></div></div>"
     "<script>"
     "function lcPoll(){fetch('/linkclistatus.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{"
     "var st=document.getElementById('lcstate'),inf=document.getElementById('lcinfo');"
-    "st.textContent=!s.enabled?'Disabled':(s.connected?'Connected to '+s.server:'Not connected');"
+    "st.textContent=!s.enabled?'Disabled':(s.connected?'Connected to '+s.server+(s.tls?' (TLS)':''):'Not connected');"
     "st.style.color=!s.enabled?'':(s.connected?'#2a2':'#c33');"
     "inf.textContent='Sent '+s.sent+', received '+s.received+', dropped '+s.overruns+', connects '+s.connects"
     "+', errors '+s.errors+(s['last-error']?' \\u2013 last: '+s['last-error']:'');"
+    "var fp=s['server-fingerprint']||'';document.getElementById('lcfpbox').style.display=fp?'':'none';"
+    "document.getElementById('lcfp').textContent=fp;"
     "}).catch(()=>{});}lcPoll();setInterval(lcPoll,3000);"
+    "document.getElementById('lcuse').onclick=function(){"
+    "var f=document.querySelector('input[name=fp]');f.value=document.getElementById('lcfp').textContent;f.focus();};"
     "</script>");
 
   httpd_resp_sendstr_chunk(req,
@@ -6379,6 +6497,33 @@ config_linkcli_get_handler(httpd_req_t *req)
   sprintf(buf,
           "<input type=\"checkbox\" name=\"rx\" value=\"true\" %s><label> Receive events from the server</label><br>",
           g_persistent.linkCliRx ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  // TLS
+  sprintf(buf,
+          "<br><input type=\"checkbox\" name=\"tls\" value=\"true\" %s><label> Use TLS "
+          "<small style=\"display:inline;margin:0\">(the server must use TLS on this port)</small></label><br>"
+          "Check the server's certificate:<select name=\"check\">"
+          "<option value=\"0\" %s>Fingerprint (below)</option>"
+          "<option value=\"1\" %s>Signed by a public certificate authority</option>"
+          "<option value=\"2\" %s>Don't check (not safe)</option></select>",
+          g_persistent.linkCliTls ? "checked" : "",
+          (LINKCLI_CHECK_FINGERPRINT == g_persistent.linkCliCheck) ? "selected" : "",
+          (LINKCLI_CHECK_CA == g_persistent.linkCliCheck) ? "selected" : "",
+          (LINKCLI_CHECK_NONE == g_persistent.linkCliCheck) ? "selected" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  html_attr_escape(esc, sizeof(esc), g_persistent.linkCliFp);
+  sprintf(buf,
+          "Server certificate fingerprint <small style=\"display:inline;margin:0\">(SHA-256, 64 hex digits, "
+          "\":\" allowed)</small>:<input type=\"text\" name=\"fp\" maxlength=\"120\" value=\"%s\" "
+          "placeholder=\"AA:BB:CC:...\" >"
+          "<script>document.getElementById('but3').onsubmit=function(){"
+          "var f=this.querySelector('input[name=fp]'),v=f.value,i=v.indexOf('=');if(i>=0)v=v.slice(i+1);"
+          "v=v.replace(/[^0-9a-fA-F]/g,'').toUpperCase();"
+          "if(v&&v.length!==64){alert('The fingerprint must be 64 hex digits (32 bytes)');return false;}"
+          "f.value=v;return true;};</script>",
+          esc);
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   httpd_resp_sendstr_chunk(req, "<button class=\"bgrn bgrn:hover\">Save</button></fieldset></form></div>");
@@ -6421,11 +6566,38 @@ do_config_linkcli_get_handler(httpd_req_t *req)
     }
 
     if (ESP_OK == httpd_req_get_url_query_str(req, query, len)) {
-      char val[64];
+      char val[130]; // Fits a 64 hex digit fingerprint
       esp_err_t rv = ESP_OK;
 
       g_persistent.enableLinkCli = linkcli_query_str(query, "enable", val, sizeof(val)) && (NULL != strstr(val, "true"));
       g_persistent.linkCliRx     = linkcli_query_str(query, "rx", val, sizeof(val)) && (NULL != strstr(val, "true"));
+      g_persistent.linkCliTls    = linkcli_query_str(query, "tls", val, sizeof(val)) && (NULL != strstr(val, "true"));
+
+      if (linkcli_query_str(query, "check", val, sizeof(val))) {
+        long check = strtol(val, NULL, 10);
+        if ((check >= LINKCLI_CHECK_FINGERPRINT) && (check <= LINKCLI_CHECK_NONE)) {
+          g_persistent.linkCliCheck = (uint8_t) check;
+        }
+      }
+
+      // Fingerprint: 64 hex digits (the page removes ":"), stored as "AA:BB:..."
+      if (linkcli_query_str(query, "fp", val, sizeof(val))) {
+        char hex[65];
+        size_t n = 0;
+        for (const char *p = val; *p && (n < 64); p++) {
+          if (isxdigit((unsigned char) *p)) {
+            hex[n++] = (char) toupper((unsigned char) *p);
+          }
+        }
+        if (0 == n) {
+          g_persistent.linkCliFp[0] = '\0';
+        }
+        else if (64 == n) {
+          for (int i = 0; i < 32; i++) {
+            sprintf(g_persistent.linkCliFp + 3 * i, "%c%c%s", hex[2 * i], hex[2 * i + 1], (i < 31) ? ":" : "");
+          }
+        }
+      }
 
       if (linkcli_query_str(query, "host", val, sizeof(val))) {
         // Trim surrounding blanks
@@ -6464,6 +6636,9 @@ do_config_linkcli_get_handler(httpd_req_t *req)
       rv |= nvs_set_str(g_nvsHandle, "linkCliUser", g_persistent.linkCliUser);
       rv |= nvs_set_str(g_nvsHandle, "linkCliPw", g_persistent.linkCliPw);
       rv |= nvs_set_u8(g_nvsHandle, "linkCliRx", g_persistent.linkCliRx);
+      rv |= nvs_set_u8(g_nvsHandle, "linkCliTls", g_persistent.linkCliTls);
+      rv |= nvs_set_u8(g_nvsHandle, "linkCliCheck", g_persistent.linkCliCheck);
+      rv |= nvs_set_str(g_nvsHandle, "linkCliFp", g_persistent.linkCliFp);
       rv |= nvs_commit(g_nvsHandle);
       if (ESP_OK != rv) {
         ESP_LOGE(TAG, "Failed to save VSCP link client settings");

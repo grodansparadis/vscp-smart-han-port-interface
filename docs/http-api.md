@@ -70,7 +70,8 @@ current local year and month.
 
 ```json
 {"enabled":true,"connected":true,"server":"192.168.1.10:9598","sent":120,"received":0,
- "errors":0,"connects":1,"overruns":0,"last-error":""}
+ "errors":0,"connects":1,"overruns":0,"last-error":"","tls":true,"check":"fingerprint",
+ "server-fingerprint":"3F:9A:…:C2"}
 ```
 
 | Field | Meaning |
@@ -82,6 +83,9 @@ current local year and month.
 | `connects` | Successful logins since start |
 | `overruns` | Events dropped because the send queue was full |
 | `last-error` | The latest problem, cleared on a successful login |
+| `tls` | TLS is turned on |
+| `check` | How the server's certificate is checked: `fingerprint`, `ca` or `none` |
+| `server-fingerprint` | SHA-256 fingerprint of the server's certificate from the latest TLS handshake, also a failed one. Empty without TLS, and with the `ca` check |
 
 ## HAN P1 parser
 

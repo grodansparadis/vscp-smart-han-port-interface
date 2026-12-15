@@ -23,6 +23,9 @@ Open **Configuration → VSCP Link Client** (`/cfglinkcli`).
 | Username | `admin` | Leave empty for a server that does not ask for a login |
 | Password | `secret` | Leave the field empty to keep the stored password |
 | Receive events from the server | off | Also fetch events from the server, see below |
+| Use TLS | off | Encrypt the connection. The server must use TLS on this port |
+| Check the server's certificate | Fingerprint | **Fingerprint**, **Signed by a public certificate authority** or **Don't check**, see [TLS](#tls) |
+| Server certificate fingerprint | | SHA-256 fingerprint of the server's certificate, 64 hex digits, with or without `:` |
 
 Settings take effect when you press **Save**; the client drops its
 connection and connects again with the new settings. The settings are
@@ -31,6 +34,34 @@ included in **Backup / Restore**, with the password encrypted.
 The page shows whether the client is connected and how many events have been
 sent and received, how many times it has connected, how many events were
 dropped because the queue was full, and the last problem.
+
+## TLS
+
+Without TLS the password and every event travel as plain text. With **Use
+TLS** on, the client starts TLS right after connecting, before the greeting,
+in the same way as `openssl s_client` does. It works with any server that
+speaks the link protocol over TLS, for example another node with TLS on
+under VSCP Link Srv.
+
+How the node knows it reached the right server:
+
+- **Fingerprint** (default): the server's certificate must have the saved
+  SHA-256 fingerprint. Dates, names and who signed it don't matter, so it
+  works with self-signed certificates. Leave the fingerprint empty at first:
+  the node connects, shows the server's fingerprint under the status and
+  refuses to log in. Check it against the server (see
+  [Security](security.md#encrypting-the-link-client-tls)), press **Use this
+  fingerprint** and **Save**.
+- **Signed by a public certificate authority**: the certificate must be
+  valid, signed by one of the well-known authorities built into the
+  firmware, and issued for the server name you gave. Use a host name, not an
+  IP address.
+- **Don't check**: encrypted, but not safe against someone pretending to be
+  the server. The fingerprint is still shown.
+
+The status shows "(TLS)" while connected with TLS, and the
+`linkclistatus.json` status adds `tls`, `check` (`fingerprint`, `ca` or
+`none`) and `server-fingerprint`.
 
 ## How it works
 
@@ -87,5 +118,9 @@ numbers in decimal or `0x` hex.
 | Login failed (user name or password) | User name and password, and that the user may log in from the node's address |
 | Server refused event | The user needs the right to send events, or the server's filter rejects them |
 | Connection to *host:port* lost | Network or server restart. The client reconnects by itself |
+| TLS handshake failed | The server doesn't use TLS on this port, or TLS is off on the server |
+| TLS: no fingerprint set | Expected the first time: check the fingerprint shown and save it |
+| TLS: the server's fingerprint doesn't match | The server has a new certificate, or something is in between. Check before saving the new one |
+| TLS: certificate not accepted | With the public-authority check: the certificate is self-signed, expired, or for another name |
 
 [filename](./bottom-copyright.md ':include')

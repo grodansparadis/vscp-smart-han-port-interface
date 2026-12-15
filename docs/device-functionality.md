@@ -192,6 +192,12 @@ key and the **Encryption level** set under **Configuration → Module**:
 Each transport's page also has an **Enable Encryption** box (on by default)
 to turn encryption off for that transport. Receivers must use the same key.
 
+The UDP and Multicast pages also have an **Authenticate (HMAC)** box (off by
+default). With it on, every frame carries a tag made with a second key, the
+**HMAC key** on the Module page, and only frames with a good tag are
+accepted, so changed or forged frames are refused. See
+[Security](security.md#authenticated-udp-and-multicast-hmac).
+
 ?> **Nodes set up with older firmware** had encryption off. The first time
 the new firmware starts, it switches encryption on for UDP and multicast
 once, with the AES variant that fits the stored key (AES-128 for the

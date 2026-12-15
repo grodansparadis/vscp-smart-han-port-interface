@@ -4,6 +4,24 @@
 
 ### Added
 
+- TLS for the VSCP link client. **Use TLS** on the link client page starts
+  TLS (mbedTLS, TLS 1.2) right after the TCP connect. The server's
+  certificate is checked in one of three ways (`linkCliCheck`): its SHA-256
+  fingerprint must match the saved one (`linkCliFp`, default), it must be
+  signed by a CA in the ESP-IDF certificate bundle and match the host name,
+  or it is not checked. The fingerprint of the last handshake, also a failed
+  one, is shown on the page with a **Use this fingerprint** button, and is in
+  `linkclistatus.json` with `tls` and `check`. Link client task stack 8 KB.
+- HMAC for UDP and multicast (`bUdpHmac`, `bMcastHmac`, off by default).
+  With it on, frames are sent as VSCP authenticated frames (packet version
+  1: AES-CBC with the node's level and key, tag = HMAC-SHA-256 truncated to
+  16 bytes, separate 32-byte key) and only authenticated frames with a good
+  tag are accepted. The multicast heartbeat is authenticated too. Without
+  HMAC, authenticated frames are still accepted. The HMAC key (`hmacKey`) is
+  made at random on the first start; the Module page shows it and refuses
+  one equal to the security key. All new settings are in the backup file,
+  the HMAC key scrambled like the security key. Send and receive framing is
+  shared by UDP and multicast in `nodeframe.c`.
 - Alarms on a zero value, for example a phase whose fuse has blown.
   - P1 parser alarms: `op` can also be `">="` or `"<="` (`"ge"`, `"le"`).
     `"<"` with 0 never fires for a reading that can't be negative; `"<="`

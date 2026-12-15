@@ -5,6 +5,7 @@ Changes to the firmware are listed in
 
 | Date   | Author | Comment |
 |--------|--------|---------|
+| 261215 | akhe | TLS for the VSCP link client (fingerprint, public CA or no check). Authenticated UDP and multicast (HMAC) with a separate HMAC key on the Module page. Security page: new sections, checklist and weak spots updated. Example receiver understands authenticated frames |
 | 261215 | akhe | Printable manual: the whole manual on one page (Whole manual (print) in the sidebar) and as a PDF with a cover, contents, page numbers, bookmarks and working links. Made with `docs/tools/make-pdf.mjs`; CI puts the latest on the `docs-latest` release |
 | 261215 | akhe | Alarms on a zero value, for example a blown fuse: P1 alarm `op` `">="` and `"<="`; power sensing rules can watch voltage, the lowest phase, and raise the alarm at or under a limit |
 | 261214 | akhe | P1 meter simulator: KiCad schematics and PCBs for a USB to TTL board and an ESP32-C3 SuperMini board |

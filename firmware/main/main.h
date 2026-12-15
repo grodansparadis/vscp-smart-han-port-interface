@@ -221,6 +221,14 @@ typedef struct {
 #define DEFAULT_LINKCLI_USER     "admin"
 #define DEFAULT_LINKCLI_PASSWORD "secret"
 #define DEFAULT_LINKCLI_RX       false
+#define DEFAULT_LINKCLI_TLS      false
+#define DEFAULT_LINKCLI_CHECK    LINKCLI_CHECK_FINGERPRINT
+
+// TLS server certificate check for the link client (linkCliCheck)
+#define LINKCLI_CHECK_FINGERPRINT 0 // The certificate's SHA-256 must match linkCliFp
+#define LINKCLI_CHECK_CA          1 // Signed by a public CA (built-in bundle), name must match the host
+#define LINKCLI_CHECK_NONE        2 // Encrypted, but the server is not checked
+#define LINKCLI_FP_MAX            96 // "AA:BB:..." 32 bytes + terminator
 
 #define DEFAULT_MQTT_ENABLE            false
 #define DEFAULT_MQTT_LOGGING_ENABLE    false
@@ -246,12 +254,14 @@ typedef struct {
 #define DEFAULT_MULTICAST_TTL        10
 #define DEFAULT_MULTICAST_ENCRYPTION true // AES-128 with the module key
 #define DEFAULT_MULTICAST_HEARTBEAT  true
+#define DEFAULT_MULTICAST_HMAC       false // Receivers must support authenticated frames
 
 #define DEFAULT_UDP_RX_ENABLE  false
 #define DEFAULT_UDP_TX_ENABLE  false
 #define DEFAULT_UDP_URL        "255.255.255.255" // Broadcast
 #define DEFAULT_UDP_PORT       33333
 #define DEFAULT_UDP_ENCRYPTION true // AES-128 with the module key
+#define DEFAULT_UDP_HMAC       false // Receivers must support authenticated frames
 
 #define DEFAULT_WEBSOCKETS_ENABLE   false
 #define DEFAULT_WEBSOCKETS_PORT     8884
@@ -287,6 +297,7 @@ typedef struct {
   uint8_t encryptLvl; // Encryption for UDP and multicast (0 = none, 1 = AES128, 2 = AES192, 3 = AES256)
   uint8_t pmk[32];    // System security key: 16 (AES128), 24 (AES192) or 32 (AES256) bytes used
   uint8_t pmkLen;     // Length of the key in pmk: 16, 24 or 32
+  uint8_t hmacKey[32]; // HMAC-SHA-256 key for authenticated UDP/multicast frames (random at first start)
   uint32_t bootCnt;   // Number of restarts (not editable)
 
   // Statistics
@@ -336,6 +347,9 @@ typedef struct {
   char linkCliUser[32];  // User name (empty = no login)
   char linkCliPw[32];    // Password
   uint8_t linkCliRx;     // Also fetch events from the server
+  uint8_t linkCliTls;    // Connect with TLS
+  uint8_t linkCliCheck;  // TLS server check: LINKCLI_CHECK_FINGERPRINT, _CA or _NONE
+  char linkCliFp[LINKCLI_FP_MAX]; // Pinned SHA-256 fingerprint of the server certificate ("AA:BB:...")
 
   // MQTT
   uint8_t enableMqtt;        // Enable MQTT
@@ -361,6 +375,7 @@ typedef struct {
   uint16_t multicastPort;  // Multicast port
   uint8_t multicastTtl;    // Multicast TTL
   uint8_t bMcastEncrypt;   // Enable encryption for multicast messages
+  uint8_t bMcastHmac;      // Authenticated frames only (AES + HMAC-SHA-256), send and receive
   uint8_t bHeartbeat;      // Enable heartbeat messages on multicast
 
   // UDP interface
@@ -369,6 +384,7 @@ typedef struct {
   char udpUrl[32];     // UDP IP address
   uint16_t udpPort;    // UDP port
   uint8_t bUdpEncrypt; // Enable encryption for UDP messages
+  uint8_t bUdpHmac;    // Authenticated frames only (AES + HMAC-SHA-256), send and receive
 
   // Websocket server protocol
   uint8_t enableWebsock; // Enable Websocket server protocol

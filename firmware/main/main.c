@@ -173,6 +173,9 @@ node_persistent_config_t g_persistent = {
   .linkCliUser     = DEFAULT_LINKCLI_USER,
   .linkCliPw       = DEFAULT_LINKCLI_PASSWORD,
   .linkCliRx       = DEFAULT_LINKCLI_RX,
+  .linkCliTls      = DEFAULT_LINKCLI_TLS,
+  .linkCliCheck    = DEFAULT_LINKCLI_CHECK,
+  .linkCliFp       = "",
   .enableMqtt      = DEFAULT_MQTT_ENABLE,
   .enableMqttTls   = DEFAULT_MQTT_TLS_ENABLE,
   .mqttUrl         = DEFAULT_MQTT_URL,
@@ -196,6 +199,7 @@ node_persistent_config_t g_persistent = {
   .multicastPort   = DEFAULT_MULTICAST_PORT,
   .multicastTtl    = DEFAULT_MULTICAST_TTL,
   .bMcastEncrypt   = DEFAULT_MULTICAST_ENCRYPTION,
+  .bMcastHmac      = DEFAULT_MULTICAST_HMAC,
   .bHeartbeat      = DEFAULT_MULTICAST_HEARTBEAT,
 
   // UDP
@@ -204,6 +208,7 @@ node_persistent_config_t g_persistent = {
   .udpUrl      = DEFAULT_UDP_URL,
   .udpPort     = DEFAULT_UDP_PORT,
   .bUdpEncrypt = DEFAULT_UDP_ENCRYPTION,
+  .bUdpHmac    = DEFAULT_UDP_HMAC,
 
   // Websocket server protocol
   .enableWebsock = DEFAULT_WEBSOCKETS_ENABLE,
@@ -784,6 +789,16 @@ initPersistentStorage(void)
       break;
   }
 
+  // HMAC key for authenticated UDP/multicast frames: 32 random bytes made at
+  // the first start (each node its own), changed on the Module page
+  length = sizeof(g_persistent.hmacKey);
+  rv     = nvs_get_blob(g_nvsHandle, "hmacKey", g_persistent.hmacKey, &length);
+  if ((ESP_OK != rv) || (sizeof(g_persistent.hmacKey) != length)) {
+    esp_fill_random(g_persistent.hmacKey, sizeof(g_persistent.hmacKey));
+    rv = nvs_set_blob(g_nvsHandle, "hmacKey", g_persistent.hmacKey, sizeof(g_persistent.hmacKey));
+    ESP_LOGI(TAG, "HMAC key: made a new random key (%s)", esp_err_to_name(rv));
+  }
+
   NVS_GET_OR_SET_DEFAULT(u8,
                          nvs_get_u8,
                          nvs_set_u8,
@@ -1116,6 +1131,16 @@ initPersistentStorage(void)
                          TAG,
                          "%d");
 
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "bMcastHmac",
+                         g_persistent.bMcastHmac,
+                         DEFAULT_MULTICAST_HMAC,
+                         TAG,
+                         "%d");
+
   // * * * VSCP link protocol client * * *
 
   NVS_GET_OR_SET_DEFAULT(u8,
@@ -1152,6 +1177,28 @@ initPersistentStorage(void)
                          DEFAULT_LINKCLI_RX,
                          TAG,
                          "%d");
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "linkCliTls",
+                         g_persistent.linkCliTls,
+                         DEFAULT_LINKCLI_TLS,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "linkCliCheck",
+                         g_persistent.linkCliCheck,
+                         DEFAULT_LINKCLI_CHECK,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT_STR(g_nvsHandle, "linkCliFp", g_persistent.linkCliFp, "", TAG);
 
   // * * * UDP persistent configuration * * *
 
@@ -1194,6 +1241,16 @@ initPersistentStorage(void)
                          "bUdpEncrypt",
                          g_persistent.bUdpEncrypt,
                          DEFAULT_UDP_ENCRYPTION,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "bUdpHmac",
+                         g_persistent.bUdpHmac,
+                         DEFAULT_UDP_HMAC,
                          TAG,
                          "%d");
 

@@ -276,17 +276,22 @@ the same security key, can switch the load with two decision matrix rows:
 can do the same with this Python program. It needs Python 3 and the
 `cryptography` package (`sudo apt install python3-cryptography`, or
 `pip install cryptography`). Set `KEY` to the node's security key (its
-length selects AES-128, AES-192 or AES-256), and
+length selects AES-128, AES-192 or AES-256), `HMAC_KEY` to the node's HMAC
+key if **Authenticate (HMAC)** is on for multicast (see
+[Security](security.md#authenticated-udp-and-multicast-hmac)), and
 `ZONE` and `SUBZONE` for the load. Put your own switching code in
 `set_load()`, for example a call to your smart plug's HTTP API:
 
 ```python
 #!/usr/bin/env python3
 """Switch one load from CLASS1.CONTROL TurnOff/TurnOn events sent by multicast."""
+import hashlib
+import hmac
 import socket
 import struct
 import time
 
+from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 GROUP, PORT = "224.0.23.158", 9598
@@ -296,6 +301,10 @@ RESTORE_AFTER = 60       # Seconds without TurnOff before the load goes on again
 # 24 for AES-192, 32 for AES-256. None: accept only unencrypted frames.
 # With a key, unencrypted frames are ignored.
 KEY = bytes.fromhex("A4A86F7D7E119BA3F0CD06881E371B98")
+# The node's HMAC key (Configuration -> Module, 64 hex digits) when
+# "Authenticate (HMAC)" is on for multicast. Then only authenticated frames
+# are accepted. None: HMAC is off.
+HMAC_KEY = None
 
 CLASS1_CONTROL, TURN_ON, TURN_OFF = 30, 5, 6
 
@@ -319,17 +328,48 @@ def decrypt(frame):
     return frame[:1] + dec.update(body) + dec.finalize()
 
 
+def authenticated(record):
+    """Authenticated frame: [0x55][version 1 | length][type][AES][IV][tag].
+    Returns the plain frame, or None if the tag doesn't match."""
+    if KEY is None or HMAC_KEY is None or len(record) < 3 + 1 + 16 + 32:
+        return None
+    word = int.from_bytes(record[1:3], "big")
+    if word >> 13 != 1 or (word & 0x1FFF) != len(record) - 3:
+        return None
+    typ, body, iv, tag = record[3:4], record[4:-32], record[-32:-16], record[-16:]
+    good = hmac.new(HMAC_KEY, record[:3] + typ + body + iv, hashlib.sha256).digest()[:16]
+    if not hmac.compare_digest(tag, good) or len(body) % 16:
+        return None
+    dec = Cipher(algorithms.AES(KEY), modes.CBC(iv)).decryptor()
+    unpad = padding.PKCS7(128).unpadder()
+    try:
+        plain = unpad.update(dec.update(body) + dec.finalize()) + unpad.finalize()
+    except ValueError:
+        return None
+    return typ + plain
+
+
 def decode(frame):
     """Return (class, type, guid, data) of a VSCP event frame, or None."""
-    if len(frame) < 1 or frame[0] >> 4 != 0:  # Not an event frame
+    if len(frame) < 1:
+        return None
+    if frame[0] == 0x55:  # Authenticated frame
+        frame = authenticated(frame)
+        if frame is None:
+            return None
+    elif HMAC_KEY is not None:  # HMAC on: nothing else is accepted
+        return None
+    elif KEY is not None:
+        frame = decrypt(frame)
+        if frame is None:
+            return None
+    if frame[0] >> 4 != 0:  # Not an event frame
         return None
     encryption = frame[0] & 0x0F
     # 0 = none, 1 = AES-128, 2 = AES-192, 3 = AES-256 (key length / 8 - 1)
     if encryption != (0 if KEY is None else len(KEY) // 8 - 1):
         return None
-    if KEY is not None:
-        frame = decrypt(frame)
-    if frame is None or len(frame) < 38:
+    if len(frame) < 38:
         return None
     size = (frame[34] << 8) | frame[35]
     end = 36 + size
@@ -384,7 +424,9 @@ load, each with its own zone and subzone. The program checks each frame's
 CRC and ignores everything that isn't a TurnOff or TurnOn for its load,
 including the node's measurement events and heartbeat. With a key set, it
 also ignores unencrypted frames, and frames encrypted with another key fail
-the CRC check. If the node has encryption turned off, set `KEY = None`.
+the CRC check. If the node has encryption turned off, set `KEY = None`. With
+`HMAC_KEY` set it accepts only authenticated frames whose tag matches, so a
+changed or forged frame is ignored before it is decrypted.
 
 `RESTORE_AFTER` must be longer than the node's repeat interval (10 s here).
 
