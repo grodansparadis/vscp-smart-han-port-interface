@@ -25,7 +25,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_SOURCE_D
 # ---------------------------------------------------------------------------
 include(FetchContent)
 
-set(VSCP_FIRMWARE_GIT_TAG "a56d64f1243214ac820f33ae546cf7a3852f45d5"
+set(VSCP_FIRMWARE_GIT_TAG "9f4510a7224b150dba5a636e39d577313fb9bf44"
     CACHE STRING "vscp-firmware git tag/branch/commit to fetch")
 
 FetchContent_Declare(

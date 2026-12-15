@@ -41,7 +41,6 @@
 #include "main.h"
 #include "nodeframe.h"
 
-#include <esp_random.h>
 
 static const char *TAG = "nodeframe";
 
@@ -239,25 +238,3 @@ nodeframe_decode(nodeframe_ctx_t *ctx, vscp_event_t *pev, uint8_t *buf, size_t l
   return ok;
 }
 
-///////////////////////////////////////////////////////////////////////////////
-// __wrap_getRandomIV
-//
-// vscp-firmware's getRandomIV() reads /dev/urandom, which ESP-IDF doesn't
-// have, so every encryption that leaves the IV to the library failed (UDP,
-// multicast, ws1 binary). The firmware is linked with --wrap=getRandomIV
-// (see CMakeLists.txt), so all callers in the library get this version,
-// which uses the hardware random number generator (true random with the
-// radio on).
-//
-
-size_t __wrap_getRandomIV(uint8_t *buf, size_t len);
-
-size_t
-__wrap_getRandomIV(uint8_t *buf, size_t len)
-{
-  if (NULL == buf) {
-    return 0;
-  }
-  esp_fill_random(buf, len);
-  return len;
-}

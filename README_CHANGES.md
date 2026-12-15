@@ -7,7 +7,7 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
-- Fix: encrypted UDP/multicast/ws1 frames failed on the ESP32 because vscp-firmware's `getRandomIV()` reads `/dev/urandom`; wrapped at link time to use the hardware RNG. mbedTLS dynamic buffers on, so web pages still load while a TLS session is open
+- Fix: encrypted UDP/multicast/ws1 frames failed on the ESP32 because vscp-firmware's `getRandomIV()` reads `/dev/urandom`; fixed in vscp-firmware v26.12.6 (hardware RNG), now pinned to that release. mbedTLS dynamic buffers on, so web pages still load while a TLS session is open
 - Link client TLS: **Use TLS** on the link client page, with the server certificate checked by its SHA-256 fingerprint (default), by the public CA bundle and host name, or not at all; the status shows the server's fingerprint so it can be pinned
 - UDP and multicast HMAC: **Authenticate (HMAC)** sends VSCP authenticated frames (packet version 1, AES-CBC plus HMAC-SHA-256 tag) and accepts only those; the heartbeat is authenticated too. A 32-byte HMAC key is made at random on the first start and can be set on the Module page (must differ from the security key). New code in `firmware/main/nodeframe.c`
 - Docs: printable manual. `docs/print.js` shows all pages on one page (`#/print`) with a cover and contents; `docs/tools/make-pdf.mjs` prints it to a PDF with page numbers, bookmarks and working links. CI (`.github/workflows/docs-pdf.yml`) makes the PDF when the docs change and puts it on the `docs-latest` release

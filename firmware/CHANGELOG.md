@@ -28,9 +28,9 @@
 - Encrypted UDP and multicast frames, and encrypted ws1 binary replies, were
   never sent on the hardware: vscp-firmware's `getRandomIV()` reads
   `/dev/urandom`, which ESP-IDF doesn't have, so every encryption with a
-  library-made IV failed. The firmware is now linked with
-  `--wrap=getRandomIV` and uses the hardware random number generator
-  (`__wrap_getRandomIV` in `nodeframe.c`). Host builds weren't affected.
+  library-made IV failed. Fixed in vscp-firmware v26.12.6, which uses the
+  hardware random number generator on ESP32; the firmware now uses that
+  release. Host builds weren't affected.
 - `CONFIG_MBEDTLS_DYNAMIC_BUFFER` on: TLS buffers are allocated only while
   data moves. An open link client TLS session held 20 KB, and the web pages,
   which need an 8 KB block, failed.
