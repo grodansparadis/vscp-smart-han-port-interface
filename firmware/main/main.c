@@ -94,6 +94,7 @@
 #include "tcpsrv.h"
 #include "udpsrv.h"
 #include "multicastsrv.h"
+#include "node.h"
 #include "websrv.h"
 #include "websocksrv.h"
 #include "han.h"
@@ -532,7 +533,11 @@ handle_incoming_event(const vscp_event_t *pev, dev_channel_t channel)
            pev->vscp_type,
            pev->sizeData);
 
-  // TODO: Handle events addressed to this node
+  // Protocol events (register read/write, who is there, ...) go to the node
+  int rv = node_post_event(pev);
+  if ((VSCP_ERROR_FIFO_FULL == rv) || (VSCP_ERROR_MEMORY == rv)) {
+    ESP_LOGW(TAG, "Node could not take an event (%d)", rv);
+  }
 
   return VSCP_ERROR_SUCCESS;
 }
@@ -1819,6 +1824,7 @@ event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *ev
   else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
     ip_event_got_ip_t *event = (ip_event_got_ip_t *) event_data;
     ESP_LOGI(TAG, "Connected with IP Address:" IPSTR, IP2STR(&event->ip_info.ip));
+    node_set_ip(event->ip_info.ip.addr); // For the node's capabilities reply
     s_wifi_retry_counter = 0;
     s_wifi_connected_at  = esp_timer_get_time();
     if (NULL != s_wifi_reconnect_timer) {
@@ -2658,6 +2664,9 @@ app_main(void)
   if (ESP_OK != han_start()) {
     ESP_LOGE(TAG, "Failed to start the HAN/P1 reader");
   }
+
+  // VSCP node: answers register reads/writes and other protocol events
+  node_start();
 
   // Power sensing: phase current limits -> VSCP events / Modbus TCP writes
   if (ESP_OK != psense_start()) {

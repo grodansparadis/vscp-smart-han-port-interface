@@ -170,7 +170,7 @@
 /**
  * URL to MDF file
  */
-#define THIS_FIRMWARE_MDF_URL "eurosource.se/smp1_0.mdf"
+#define THIS_FIRMWARE_MDF_URL "eurosource.se/smp1_0.json" // See NODE_MDF_URL (node.h)
 
 /**
  * 16-bit firmware code for this device

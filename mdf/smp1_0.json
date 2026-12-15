@@ -1,0 +1,2339 @@
+{
+  "module": {
+    "name": "VSCP Smart HAN port interface",
+    "copyright": "(C) Ake Hedman, the VSCP project 2026",
+    "level": 2,
+    "model": "A",
+    "version": "0.0.1",
+    "changed": "2026-12-15",
+    "buffersize": 512,
+    "description": [
+      {
+        "en": "Reads an electricity meter's HAN/P1 port (ESP32-C3) and publishes the readings as VSCP events over Wi-Fi: VSCP tcp/ip link server and client, MQTT, UDP, multicast and websockets. Power sensing rules, open box alert and a web interface. The registers give the zone, the heartbeat settings, status, counters and the present meter readings."
+      }
+    ],
+    "infourl": [
+      {
+        "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface"
+      }
+    ],
+    "manufacturer": {
+      "name": "the VSCP project",
+      "address": {
+        "street": "Brattbergavägen 17",
+        "city": "Los",
+        "town": "",
+        "region": "",
+        "postcode": "82770",
+        "state": "",
+        "country": "Sweden"
+      },
+      "telephone": [],
+      "email": [
+        {
+          "address": "info@vscp.org",
+          "description": [
+            {
+              "en": "General email"
+            }
+          ]
+        }
+      ],
+      "web": [
+        {
+          "address": "https://www.vscp.org",
+          "description": [
+            {
+              "en": "VSCP"
+            }
+          ]
+        }
+      ]
+    },
+    "boot": {
+      "algorithm": 0,
+      "blocksize": 4096,
+      "blockcount": 0
+    },
+    "files": [
+      {
+        "picture": []
+      },
+      {
+        "video": []
+      },
+      {
+        "manual": [
+          {
+            "name": "Manual",
+            "path": "https://grodansparadis.github.io/vscp-smart-han-port-interface",
+            "format": "html",
+            "language": "en",
+            "date": "2026-12-15",
+            "description": [
+              {
+                "en": "Documentation"
+              }
+            ]
+          },
+          {
+            "name": "Manual (PDF)",
+            "path": "https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/docs-latest/vscp-smart-han-port-interface.pdf",
+            "format": "pdf",
+            "language": "en",
+            "date": "2026-12-15",
+            "description": [
+              {
+                "en": "The whole manual as a PDF"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "firmware": []
+      },
+      {
+        "driver": []
+      },
+      {
+        "setup": []
+      }
+    ],
+    "registers": [
+      {
+        "name": "Zone",
+        "page": 0,
+        "offset": 0,
+        "span": 1,
+        "width": 8,
+        "access": "rw",
+        "type": "std",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0x0",
+        "description": [
+          {
+            "en": "Zone of the node (the zone on the Module page). Heartbeats are sent with it."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Subzone",
+        "page": 0,
+        "offset": 1,
+        "span": 1,
+        "width": 8,
+        "access": "rw",
+        "type": "std",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0x0",
+        "description": [
+          {
+            "en": "Subzone of the node (Module page)."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Heartbeat",
+        "page": 0,
+        "offset": 2,
+        "span": 1,
+        "width": 8,
+        "access": "rw",
+        "type": "std",
+        "default": "0x1F",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0x0",
+        "description": [
+          {
+            "en": "Send a node heartbeat (CLASS1.INFORMATION, Type=9) every minute on these transports. The same settings as the Send heartbeat boxes on the web pages. Multicast always sends it."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ],
+        "bit": [
+          {
+            "name": "VSCP link server",
+            "pos": 0,
+            "width": 1,
+            "default": 1,
+            "min": 0,
+            "max": 1,
+            "access": "rw",
+            "description": [
+              {
+                "en": "To the link server's clients"
+              }
+            ]
+          },
+          {
+            "name": "VSCP link client",
+            "pos": 1,
+            "width": 1,
+            "default": 1,
+            "min": 0,
+            "max": 1,
+            "access": "rw",
+            "description": [
+              {
+                "en": "To the remote server"
+              }
+            ]
+          },
+          {
+            "name": "MQTT",
+            "pos": 2,
+            "width": 1,
+            "default": 1,
+            "min": 0,
+            "max": 1,
+            "access": "rw",
+            "description": [
+              {
+                "en": "Published on MQTT"
+              }
+            ]
+          },
+          {
+            "name": "UDP",
+            "pos": 3,
+            "width": 1,
+            "default": 1,
+            "min": 0,
+            "max": 1,
+            "access": "rw",
+            "description": [
+              {
+                "en": "On UDP"
+              }
+            ]
+          },
+          {
+            "name": "Websockets",
+            "pos": 4,
+            "width": 1,
+            "default": 1,
+            "min": 0,
+            "max": 1,
+            "access": "rw",
+            "description": [
+              {
+                "en": "To websocket clients"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Transports",
+        "page": 0,
+        "offset": 3,
+        "span": 1,
+        "width": 8,
+        "access": "r",
+        "type": "std",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Transports that are enabled (read only; changed on the web pages)."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ],
+        "bit": [
+          {
+            "name": "VSCP link server",
+            "pos": 0,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "Enabled"
+              }
+            ]
+          },
+          {
+            "name": "VSCP link client",
+            "pos": 1,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "Enabled"
+              }
+            ]
+          },
+          {
+            "name": "MQTT",
+            "pos": 2,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "Enabled"
+              }
+            ]
+          },
+          {
+            "name": "Multicast",
+            "pos": 3,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "Enabled"
+              }
+            ]
+          },
+          {
+            "name": "UDP receive",
+            "pos": 4,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "Enabled"
+              }
+            ]
+          },
+          {
+            "name": "UDP send",
+            "pos": 5,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "Enabled"
+              }
+            ]
+          },
+          {
+            "name": "Websockets",
+            "pos": 6,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "Enabled"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Status",
+        "page": 0,
+        "offset": 4,
+        "span": 1,
+        "width": 8,
+        "access": "r",
+        "type": "std",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Status (read only)."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ],
+        "bit": [
+          {
+            "name": "Meter data",
+            "pos": 0,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "Data from the meter received in the last minute"
+              }
+            ]
+          },
+          {
+            "name": "Clock set",
+            "pos": 1,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "The clock is set (SNTP)"
+              }
+            ]
+          },
+          {
+            "name": "Open box alert on",
+            "pos": 2,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "The open box alert is enabled"
+              }
+            ]
+          },
+          {
+            "name": "Box open",
+            "pos": 3,
+            "width": 1,
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "access": "r",
+            "description": [
+              {
+                "en": "The open box alert reports the box open"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "restarts",
+        "page": 0,
+        "offset": 16,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Number of restarts, 32 bits, MSB first (read only)."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "events_sent",
+        "page": 0,
+        "offset": 20,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Number of events sent, 32 bits, MSB first (read only)."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "events_received",
+        "page": 0,
+        "offset": 24,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Number of events received, 32 bits, MSB first (read only)."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "errors",
+        "page": 0,
+        "offset": 28,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Number of errors, 32 bits, MSB first (read only)."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_energy_import",
+        "page": 1,
+        "offset": 0,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active energy import in Wh, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_energy_export",
+        "page": 1,
+        "offset": 4,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active energy export in Wh, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_energy_import",
+        "page": 1,
+        "offset": 8,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive energy import in varh, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_energy_export",
+        "page": 1,
+        "offset": 12,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive energy export in varh, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_power_import",
+        "page": 1,
+        "offset": 16,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power import in W, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_power_export",
+        "page": 1,
+        "offset": 20,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power export in W, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_power_import",
+        "page": 1,
+        "offset": 24,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power import in var, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_power_export",
+        "page": 1,
+        "offset": 28,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power export in var, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_power_import_l1",
+        "page": 1,
+        "offset": 32,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power import L1 in W, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_power_import_l2",
+        "page": 1,
+        "offset": 36,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power import L2 in W, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_power_import_l3",
+        "page": 1,
+        "offset": 40,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power import L3 in W, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_power_export_l1",
+        "page": 1,
+        "offset": 44,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power export L1 in W, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_power_export_l2",
+        "page": 1,
+        "offset": 48,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power export L2 in W, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "active_power_export_l3",
+        "page": 1,
+        "offset": 52,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power export L3 in W, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_power_import_l1",
+        "page": 1,
+        "offset": 56,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power import L1 in var, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_power_import_l2",
+        "page": 1,
+        "offset": 60,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power import L2 in var, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_power_import_l3",
+        "page": 1,
+        "offset": 64,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power import L3 in var, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_power_export_l1",
+        "page": 1,
+        "offset": 68,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power export L1 in var, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_power_export_l2",
+        "page": 1,
+        "offset": 72,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power export L2 in var, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "reactive_power_export_l3",
+        "page": 1,
+        "offset": 76,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power export L3 in var, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "voltage_l1",
+        "page": 1,
+        "offset": 80,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Voltage L1 in 0.1 V, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "voltage_l2",
+        "page": 1,
+        "offset": 84,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Voltage L2 in 0.1 V, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "voltage_l3",
+        "page": 1,
+        "offset": 88,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Voltage L3 in 0.1 V, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "current_l1",
+        "page": 1,
+        "offset": 92,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Current L1 in 0.01 A, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "current_l2",
+        "page": 1,
+        "offset": 96,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Current L2 in 0.01 A, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "current_l3",
+        "page": 1,
+        "offset": 100,
+        "span": 4,
+        "width": 8,
+        "access": "r",
+        "type": "block",
+        "default": "0",
+        "min": 0,
+        "max": 255,
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Current L3 in 0.01 A, 32-bit signed, MSB first (read only). 0x80000000 = no value. Reading the first register takes a snapshot of the value."
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      }
+    ],
+    "remotevars": [
+      {
+        "name": "Active energy import",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 0,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active energy import (Wh)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active energy export",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 4,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active energy export (Wh)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive energy import",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 8,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive energy import (varh)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive energy export",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 12,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive energy export (varh)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active power import",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 16,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power import (W)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active power export",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 20,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power export (W)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive power import",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 24,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power import (var)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive power export",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 28,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power export (var)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active power import L1",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 32,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power import L1 (W)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active power import L2",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 36,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power import L2 (W)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active power import L3",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 40,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power import L3 (W)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active power export L1",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 44,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power export L1 (W)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active power export L2",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 48,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power export L2 (W)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Active power export L3",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 52,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Active power export L3 (W)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive power import L1",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 56,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power import L1 (var)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive power import L2",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 60,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power import L2 (var)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive power import L3",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 64,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power import L3 (var)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive power export L1",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 68,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power export L1 (var)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive power export L2",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 72,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power export L2 (var)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Reactive power export L3",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 76,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Reactive power export L3 (var)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Voltage L1",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 80,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Voltage L1 (0.1 V)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Voltage L2",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 84,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Voltage L2 (0.1 V)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Voltage L3",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 88,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Voltage L3 (0.1 V)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Current L1",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 92,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Current L1 (0.01 A)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Current L2",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 96,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Current L2 (0.01 A)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Current L3",
+        "type": "int32_t",
+        "default": "0",
+        "page": 1,
+        "offset": 100,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Current L3 (0.01 A)"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Restarts",
+        "type": "uint32_t",
+        "default": "0",
+        "page": 0,
+        "offset": 16,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Restarts"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Events sent",
+        "type": "uint32_t",
+        "default": "0",
+        "page": 0,
+        "offset": 20,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Events sent"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Events received",
+        "type": "uint32_t",
+        "default": "0",
+        "page": 0,
+        "offset": 24,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Events received"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      },
+      {
+        "name": "Errors",
+        "type": "uint32_t",
+        "default": "0",
+        "page": 0,
+        "offset": 28,
+        "access": "r",
+        "fgcolor": "0x0",
+        "bgcolor": "0xF0F0F0",
+        "description": [
+          {
+            "en": "Errors"
+          }
+        ],
+        "infourl": [
+          {
+            "en": "https://grodansparadis.github.io/vscp-smart-han-port-interface/#/vscp"
+          }
+        ]
+      }
+    ],
+    "events": [
+      {
+        "name": "Measurement: Energy",
+        "class": 1040,
+        "type": 13,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Energy, sent every event-interval for each P1 parser item of this type (CLASS2.MEASUREMENT_STR is the default class; an item can use CLASS2.MEASUREMENT_FLOAT, CLASS1.MEASUREMENT, MEASUREMENT64 or MEASUREZONE)."
+          }
+        ],
+        "data": [
+          {
+            "name": "sensorindex",
+            "offset": 0,
+            "description": [
+              {
+                "en": "Sensor index (channel, see the P1 parser items)"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone of the item"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone of the item"
+              }
+            ]
+          },
+          {
+            "name": "unit",
+            "offset": 3,
+            "description": [
+              {
+                "en": "Unit"
+              }
+            ]
+          },
+          {
+            "name": "value",
+            "offset": 4,
+            "description": [
+              {
+                "en": "Value as text, e.g. 113495.929"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Measurement: Power",
+        "class": 1040,
+        "type": 14,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Power, sent every event-interval for each P1 parser item of this type (CLASS2.MEASUREMENT_STR is the default class; an item can use CLASS2.MEASUREMENT_FLOAT, CLASS1.MEASUREMENT, MEASUREMENT64 or MEASUREZONE)."
+          }
+        ],
+        "data": [
+          {
+            "name": "sensorindex",
+            "offset": 0,
+            "description": [
+              {
+                "en": "Sensor index (channel, see the P1 parser items)"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone of the item"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone of the item"
+              }
+            ]
+          },
+          {
+            "name": "unit",
+            "offset": 3,
+            "description": [
+              {
+                "en": "Unit"
+              }
+            ]
+          },
+          {
+            "name": "value",
+            "offset": 4,
+            "description": [
+              {
+                "en": "Value as text, e.g. 113495.929"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Measurement: Electric current",
+        "class": 1040,
+        "type": 5,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Electric current, sent every event-interval for each P1 parser item of this type (CLASS2.MEASUREMENT_STR is the default class; an item can use CLASS2.MEASUREMENT_FLOAT, CLASS1.MEASUREMENT, MEASUREMENT64 or MEASUREZONE)."
+          }
+        ],
+        "data": [
+          {
+            "name": "sensorindex",
+            "offset": 0,
+            "description": [
+              {
+                "en": "Sensor index (channel, see the P1 parser items)"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone of the item"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone of the item"
+              }
+            ]
+          },
+          {
+            "name": "unit",
+            "offset": 3,
+            "description": [
+              {
+                "en": "Unit"
+              }
+            ]
+          },
+          {
+            "name": "value",
+            "offset": 4,
+            "description": [
+              {
+                "en": "Value as text, e.g. 113495.929"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Measurement: Voltage",
+        "class": 1040,
+        "type": 16,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Voltage, sent every event-interval for each P1 parser item of this type (CLASS2.MEASUREMENT_STR is the default class; an item can use CLASS2.MEASUREMENT_FLOAT, CLASS1.MEASUREMENT, MEASUREMENT64 or MEASUREZONE)."
+          }
+        ],
+        "data": [
+          {
+            "name": "sensorindex",
+            "offset": 0,
+            "description": [
+              {
+                "en": "Sensor index (channel, see the P1 parser items)"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone of the item"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone of the item"
+              }
+            ]
+          },
+          {
+            "name": "unit",
+            "offset": 3,
+            "description": [
+              {
+                "en": "Unit"
+              }
+            ]
+          },
+          {
+            "name": "value",
+            "offset": 4,
+            "description": [
+              {
+                "en": "Value as text, e.g. 113495.929"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Measurement: Reactive power",
+        "class": 1040,
+        "type": 64,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Reactive power, sent every event-interval for each P1 parser item of this type (CLASS2.MEASUREMENT_STR is the default class; an item can use CLASS2.MEASUREMENT_FLOAT, CLASS1.MEASUREMENT, MEASUREMENT64 or MEASUREZONE)."
+          }
+        ],
+        "data": [
+          {
+            "name": "sensorindex",
+            "offset": 0,
+            "description": [
+              {
+                "en": "Sensor index (channel, see the P1 parser items)"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone of the item"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone of the item"
+              }
+            ]
+          },
+          {
+            "name": "unit",
+            "offset": 3,
+            "description": [
+              {
+                "en": "Unit"
+              }
+            ]
+          },
+          {
+            "name": "value",
+            "offset": 4,
+            "description": [
+              {
+                "en": "Value as text, e.g. 113495.929"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Measurement: Reactive energy",
+        "class": 1040,
+        "type": 65,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Reactive energy, sent every event-interval for each P1 parser item of this type (CLASS2.MEASUREMENT_STR is the default class; an item can use CLASS2.MEASUREMENT_FLOAT, CLASS1.MEASUREMENT, MEASUREMENT64 or MEASUREZONE)."
+          }
+        ],
+        "data": [
+          {
+            "name": "sensorindex",
+            "offset": 0,
+            "description": [
+              {
+                "en": "Sensor index (channel, see the P1 parser items)"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone of the item"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone of the item"
+              }
+            ]
+          },
+          {
+            "name": "unit",
+            "offset": 3,
+            "description": [
+              {
+                "en": "Unit"
+              }
+            ]
+          },
+          {
+            "name": "value",
+            "offset": 4,
+            "description": [
+              {
+                "en": "Value as text, e.g. 113495.929"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Alarm",
+        "class": 1,
+        "type": 2,
+        "priority": 1,
+        "dir": "out",
+        "description": [
+          {
+            "en": "A P1 parser alarm, a power sensing rule or the open box alert triggered."
+          }
+        ],
+        "data": [
+          {
+            "name": "alarm",
+            "offset": 0,
+            "description": [
+              {
+                "en": "Alarm byte"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Alarm reset",
+        "class": 1,
+        "type": 13,
+        "priority": 1,
+        "dir": "out",
+        "description": [
+          {
+            "en": "The alarm condition ended."
+          }
+        ],
+        "data": [
+          {
+            "name": "alarm",
+            "offset": 0,
+            "description": [
+              {
+                "en": "Alarm byte"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "TurnOn",
+        "class": 30,
+        "type": 5,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Sent by a power sensing rule (for example load shedding)."
+          }
+        ],
+        "data": [
+          {
+            "name": "user",
+            "offset": 0,
+            "description": [
+              {
+                "en": "User byte"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "TurnOff",
+        "class": 30,
+        "type": 6,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Sent by a power sensing rule (for example load shedding)."
+          }
+        ],
+        "data": [
+          {
+            "name": "user",
+            "offset": 0,
+            "description": [
+              {
+                "en": "User byte"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Node heartbeat",
+        "class": 20,
+        "type": 9,
+        "priority": 3,
+        "dir": "out",
+        "description": [
+          {
+            "en": "Every minute, per transport (Heartbeat register); always on multicast. Unencrypted on UDP and multicast."
+          }
+        ],
+        "data": [
+          {
+            "name": "user",
+            "offset": 0,
+            "description": [
+              {
+                "en": "0"
+              }
+            ]
+          },
+          {
+            "name": "zone",
+            "offset": 1,
+            "description": [
+              {
+                "en": "Zone register"
+              }
+            ]
+          },
+          {
+            "name": "subzone",
+            "offset": 2,
+            "description": [
+              {
+                "en": "Subzone register"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

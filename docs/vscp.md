@@ -81,6 +81,57 @@ So adding a new device needs no change on the senders. A relay node, a
 dashboard and a logger can all react to the same event, each in its own way.
 See the [examples](examples.md).
 
+## Registers and the MDF
+
+Like every VSCP node, this one has **registers** that tools such as
+[VSCP Works](https://github.com/grodansparadis/vscp-works-qt) read and write
+over any transport: VSCP Works asks with a CLASS2.PROTOCOL read or write
+register event and the node answers. The **MDF** (module description file)
+says what each register means. The node gives its location in the standard
+registers: `eurosource.se/smp1_0.json`. The file is
+[mdf/smp1_0.json](https://github.com/grodansparadis/vscp-smart-han-port-interface/blob/main/mdf/smp1_0.json)
+in the repository.
+
+The standard registers (GUID, MDF location, firmware version, user id, ...)
+are as in the [VSCP specification](https://grodansparadis.github.io/vscp-doc-spec/#/./vscp_register_abstraction_model).
+The user registers:
+
+**Page 0: settings and status**
+
+| Register | Name | Access | Content |
+| -------- | ---- | ------ | ------- |
+| 0x00 | Zone | read/write | Zone of the node (the zone on the Module page) |
+| 0x01 | Subzone | read/write | Subzone of the node |
+| 0x02 | Heartbeat | read/write | Send heartbeat, one bit per transport: 0 link server, 1 link client, 2 MQTT, 3 UDP, 4 websockets. The same settings as the web pages |
+| 0x03 | Transports | read | Enabled transports: 0 link server, 1 link client, 2 MQTT, 3 multicast, 4 UDP receive, 5 UDP send, 6 websockets |
+| 0x04 | Status | read | 0 meter data in the last minute, 1 clock set, 2 open box alert on, 3 box open |
+| 0x10-0x13 | Restarts | read | 32 bits, MSB first |
+| 0x14-0x17 | Events sent | read | 32 bits, MSB first |
+| 0x18-0x1B | Events received | read | 32 bits, MSB first |
+| 0x1C-0x1F | Errors | read | 32 bits, MSB first |
+
+Zone, subzone and the heartbeat bits are saved, like a change on the web
+page.
+
+**Page 1: meter readings** (read only)
+
+Four registers per reading, a 32-bit signed value, MSB first, at 4 x the
+channel number. `0x80000000` means no value. Reading the first of the four
+takes a snapshot, so the four bytes belong together.
+
+| Registers | Reading | Unit |
+| --------- | ------- | ---- |
+| 0x00, 0x04 | Active energy import, export | Wh |
+| 0x08, 0x0C | Reactive energy import, export | varh |
+| 0x10, 0x14 | Active power import, export | W |
+| 0x18, 0x1C | Reactive power import, export | var |
+| 0x20-0x28, 0x2C-0x34 | Active power import, export L1-L3 | W |
+| 0x38-0x40, 0x44-0x4C | Reactive power import, export L1-L3 | var |
+| 0x50-0x58 | Voltage L1-L3 | 0.1 V |
+| 0x5C-0x64 | Current L1-L3 | 0.01 A |
+
+The node has no decision matrix: it sends events, it doesn't act on them.
+
 ## Transports
 
 The event is the same on every network. VSCP defines how events travel over
