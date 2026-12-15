@@ -18,18 +18,18 @@ browser. The default user name is `vscp` and the default password `secret`.
 
 | Page | Settings |
 | ---- | -------- |
-| Module | Node name, [GUID](device-functionality.md#node-guid) (must end in `00:00`), zone, subzone, node heartbeat on or off (every minute to the link server's clients, the link client, MQTT, UDP and websockets; on by default), security key (also used for the websocket login) and encryption level (AES-128, AES-192 or AES-256, for UDP and multicast) |
+| Module | Node name, [GUID](device-functionality.md#node-guid) (must end in `00:00`), zone, subzone, security key (also used for the websocket login) and encryption level (AES-128, AES-192 or AES-256, for UDP and multicast) |
 | HAN P1 Parser | Meter input, events and alarms. See [HAN P1 parser](p1-parser.md) |
 | Power Sensing | Phase current limits that send VSCP events and write Modbus TCP registers. See [Power sensing](power-sensing.md) |
 | WiFi | Primary and secondary network, static IP. **Power**: maximum transmit power (dBm) and radio start delay after power-up, see [Current limit and slow start](hardware.md#current-limit-and-slow-start-rev-d) |
 | Web interface | Port, user name and password |
-| VSCP Link Srv | VSCP link protocol server (TCP, port 9598): enable, user name, password, **Use TLS**. Shows the TLS certificate fingerprint and has a **New certificate** button. See [Security](security.md#encrypting-the-link-server-tls) |
-| VSCP Link Client | Connect to a remote VSCP server and send it the events. See [VSCP link client](link-client.md) |
-| MQTT | Broker, topics, format, TLS |
-| Multicast | VSCP multicast (port 9598), heartbeat |
-| UDP | VSCP UDP (port 33333) |
+| VSCP Link Srv | VSCP link protocol server (TCP, port 9598): enable, **Send heartbeat**, user name, password, **Use TLS**. Shows the TLS certificate fingerprint and has a **New certificate** button. See [Security](security.md#encrypting-the-link-server-tls) |
+| VSCP Link Client | Connect to a remote VSCP server and send it the events (and a heartbeat every minute: **Send heartbeat**). See [VSCP link client](link-client.md) |
+| MQTT | Broker, topics, format, TLS, **Send heartbeat** |
+| Multicast | VSCP multicast (port 9598). A heartbeat is always sent every minute when multicast is on |
+| UDP | VSCP UDP (port 33333), **Send heartbeat** |
 | Outgoing event filters | Separate allowlists for UDP, multicast, WS1 and WS2 |
-| Websockets | VSCP websocket ws1/ws2 |
+| Websockets | VSCP websocket ws1/ws2, **Send heartbeat** |
 | Open box alert | Hall sensor GPIO, no-magnet level and threshold, alarm byte, zone and subzone. Shows the present reading and box state, and can learn the no-magnet level. See [Open box alert](device-functionality.md#open-box-alert) |
 | Logging | Log level and where logs are sent |
 | Backup / Restore | Save or load all settings as a JSON file |

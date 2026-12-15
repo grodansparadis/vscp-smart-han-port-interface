@@ -75,7 +75,7 @@ the internet.
 | **VSCP link server** (port 9598) | User name and password | **Yes**, including the password, unless TLS is turned on | Change the password. Turn on TLS |
 | **VSCP link client** | Password to the remote server | **Yes**, including the password, unless TLS is turned on | Turn on [TLS](#encrypting-the-link-client-tls) |
 | **MQTT** | The broker's user name and password | **Yes**, unless TLS is set up | Turn on TLS for brokers outside your home |
-| **UDP and multicast** | None. Receivers that have the key ignore messages that don't decrypt with it. With [HMAC](#authenticated-udp-and-multicast-hmac) on, changed or forged messages are refused | **No**, encrypted with the key (on by default). The heartbeat ("I am here") is readable unless HMAC is on | Set your own key; give it only to your own receivers. Turn on HMAC |
+| **UDP and multicast** | None. Receivers that have the key ignore messages that don't decrypt with it. With [HMAC](#authenticated-udp-and-multicast-hmac) on, changed or forged messages are refused | **No**, encrypted with the key (on by default). The heartbeat ("I am here", node GUID, zone and subzone) is always sent unencrypted | Set your own key; give it only to your own receivers. Turn on HMAC |
 | **Websockets** | User name and password, sent encrypted with the key | The login: **no**. Events: only if the client sends encrypted frames (ws1 binary) | Change the password and the key |
 | **Firmware upgrade** on the web page | The web password | Yes | Only upgrade on a network you trust |
 
@@ -123,8 +123,9 @@ gap. Each message also gets a seal, made with a second key, the **HMAC key**:
   where you can also set your own (64 hex digits, for example from
   `openssl rand -hex 32`). The page refuses an HMAC key that is the same as
   the security key.
-- **Messages are always encrypted** with HMAC on, also the heartbeat, which
-  is otherwise readable by everyone.
+- **Messages are always encrypted** with HMAC on, except the heartbeat: it is
+  always sent unencrypted, so other devices can find the node. Receivers that
+  require HMAC ignore it.
 - **Only sealed messages are accepted** with HMAC on. Without HMAC, the node
   still accepts sealed messages from senders that have its keys.
 

@@ -2415,7 +2415,11 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddStringToObject(persistent, "nodeName", g_persistent.nodeName);
   cJSON_AddNumberToObject(persistent, "nodeZone", g_persistent.nodeZone);
   cJSON_AddNumberToObject(persistent, "nodeSubzone", g_persistent.nodeSubzone);
-  cJSON_AddNumberToObject(persistent, "bNodeHeartbeat", g_persistent.bNodeHeartbeat);
+  cJSON_AddNumberToObject(persistent, "bLinkHbeat", g_persistent.bLinkHbeat);
+  cJSON_AddNumberToObject(persistent, "bLinkCliHbeat", g_persistent.bLinkCliHbeat);
+  cJSON_AddNumberToObject(persistent, "bMqttHbeat", g_persistent.bMqttHbeat);
+  cJSON_AddNumberToObject(persistent, "bUdpHbeat", g_persistent.bUdpHbeat);
+  cJSON_AddNumberToObject(persistent, "bWsHbeat", g_persistent.bWsHbeat);
   backup_add_hex_field(persistent, "guid", g_persistent.guid, sizeof(g_persistent.guid));
   cJSON_AddNumberToObject(persistent, "encryptLvl", g_persistent.encryptLvl);
   backup_add_encrypted_blob_field(persistent, "pmk", g_persistent.pmk, g_persistent.pmkLen);
@@ -2491,7 +2495,6 @@ config_backup_get_handler(httpd_req_t *req)
   cJSON_AddNumberToObject(persistent, "multicastTtl", g_persistent.multicastTtl);
   cJSON_AddNumberToObject(persistent, "bMcastEncrypt", g_persistent.bMcastEncrypt);
   cJSON_AddNumberToObject(persistent, "bMcastHmac", g_persistent.bMcastHmac);
-  cJSON_AddNumberToObject(persistent, "bHeartbeat", g_persistent.bHeartbeat);
 
   cJSON_AddNumberToObject(persistent, "enableUdpRx", g_persistent.enableUdpRx);
   cJSON_AddNumberToObject(persistent, "enableUdpTx", g_persistent.enableUdpTx);
@@ -2675,7 +2678,11 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_u8(g_nvsHandle, "subzone", g_persistent.nodeSubzone);
   rv |= nvs_set_u8(g_nvsHandle, "nodeZone", g_persistent.nodeZone);
   rv |= nvs_set_u8(g_nvsHandle, "nodeSubZone", g_persistent.nodeSubzone);
-  rv |= nvs_set_u8(g_nvsHandle, "bNodeHbeat", g_persistent.bNodeHeartbeat);
+  rv |= nvs_set_u8(g_nvsHandle, "bLinkHbeat", g_persistent.bLinkHbeat);
+  rv |= nvs_set_u8(g_nvsHandle, "bLcliHbeat", g_persistent.bLinkCliHbeat);
+  rv |= nvs_set_u8(g_nvsHandle, "bMqttHbeat", g_persistent.bMqttHbeat);
+  rv |= nvs_set_u8(g_nvsHandle, "bUdpHbeat", g_persistent.bUdpHbeat);
+  rv |= nvs_set_u8(g_nvsHandle, "bWsHbeat", g_persistent.bWsHbeat);
 
   rv |= nvs_set_u8(g_nvsHandle, "logType", g_persistent.logType);
   rv |= nvs_set_u8(g_nvsHandle, "logRetries", g_persistent.logRetries);
@@ -2742,7 +2749,6 @@ static esp_err_t save_persistent_to_nvs(void)
   rv |= nvs_set_u8(g_nvsHandle, "multicastTtl", g_persistent.multicastTtl);
   rv |= nvs_set_u8(g_nvsHandle, "bMcastEncrypt", g_persistent.bMcastEncrypt);
   rv |= nvs_set_u8(g_nvsHandle, "bMcastHmac", g_persistent.bMcastHmac);
-  rv |= nvs_set_u8(g_nvsHandle, "bMcastHbeat", g_persistent.bHeartbeat);
 
   rv |= nvs_set_u8(g_nvsHandle, "enableUdpRx", g_persistent.enableUdpRx);
   rv |= nvs_set_u8(g_nvsHandle, "enableUdpTx", g_persistent.enableUdpTx);
@@ -2905,7 +2911,11 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_u8(persistent, "nodeZone", &g_persistent.nodeZone);
   backup_json_get_u8(persistent, "nodeSubzone", &g_persistent.nodeSubzone);
   backup_json_get_u8(persistent, "nodeSubZone", &g_persistent.nodeSubzone);
-  backup_json_get_u8(persistent, "bNodeHeartbeat", &g_persistent.bNodeHeartbeat);
+  backup_json_get_u8(persistent, "bLinkHbeat", &g_persistent.bLinkHbeat);
+  backup_json_get_u8(persistent, "bLinkCliHbeat", &g_persistent.bLinkCliHbeat);
+  backup_json_get_u8(persistent, "bMqttHbeat", &g_persistent.bMqttHbeat);
+  backup_json_get_u8(persistent, "bUdpHbeat", &g_persistent.bUdpHbeat);
+  backup_json_get_u8(persistent, "bWsHbeat", &g_persistent.bWsHbeat);
 
   const cJSON *guid = cJSON_GetObjectItemCaseSensitive(persistent, "guid");
   if ((NULL != guid) && cJSON_IsString(guid) && (NULL != guid->valuestring)) {
@@ -3036,7 +3046,6 @@ do_config_restore_post_handler(httpd_req_t *req)
   backup_json_get_u8(persistent, "multicastTtl", &g_persistent.multicastTtl);
   backup_json_get_u8(persistent, "bMcastEncrypt", &g_persistent.bMcastEncrypt);
   backup_json_get_u8(persistent, "bMcastHmac", &g_persistent.bMcastHmac);
-  backup_json_get_u8(persistent, "bHeartbeat", &g_persistent.bHeartbeat);
   backup_json_get_u8(persistent, "enableUdpRx", &g_persistent.enableUdpRx);
   backup_json_get_u8(persistent, "enableUdpTx", &g_persistent.enableUdpTx);
   backup_json_get_str(persistent, "udpUrl", g_persistent.udpUrl, sizeof(g_persistent.udpUrl));
@@ -3236,13 +3245,6 @@ config_module_get_handler(httpd_req_t *req)
   sprintf(buf,
           "Module sub-zone:<input type=\"text\" name=\"subzone\" maxlength=\"32\" size=\"20\" value=\"%d\" >",
           g_persistent.nodeSubzone);
-  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
-
-  sprintf(buf,
-          "<input type=\"checkbox\" id=\"nhb\" name=\"bNodeHbeat\" value=\"true\" %s>"
-          "<label for=\"nhb\"> Send a node heartbeat every minute (VSCP link, link client, MQTT, UDP, "
-          "websockets; multicast has its own setting)</label><br>",
-          g_persistent.bNodeHeartbeat ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf, "<button class=\"bgrn bgrn:hover\">Save</button></fieldset></form></div>");
@@ -3505,14 +3507,6 @@ do_config_module_get_handler(httpd_req_t *req)
       }
       else {
         ESP_LOGE(TAG, "Error getting node subzone => rv=%d", rv);
-      }
-
-      // Node heartbeat (an unchecked box is not sent)
-      g_persistent.bNodeHeartbeat =
-        (ESP_OK == httpd_query_key_value(buf, "bNodeHbeat", param, WEBPAGE_PARAM_SIZE)) && (0 == strcmp(param, "true"));
-      rv = nvs_set_u8(g_nvsHandle, "bNodeHbeat", g_persistent.bNodeHeartbeat);
-      if (rv != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to update node heartbeat [%s]", esp_err_to_name(rv));
       }
 
       // GUID (validated above)
@@ -4196,7 +4190,12 @@ config_vscplink_get_handler(httpd_req_t *req)
   // Enable
   sprintf(buf, "<input type=\"checkbox\" name=\"enable\" value=\"true\" ");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
-  sprintf(buf, "%s><label for=\"lr\"> Enable</label>", g_persistent.enableVscpLink ? "checked" : "");
+  sprintf(buf, "%s><label for=\"lr\"> Enable</label><br>", g_persistent.enableVscpLink ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"hbeat\" value=\"true\" %s><label> Send heartbeat (every minute)</label><br>",
+          g_persistent.bLinkHbeat ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf, "<br>Port:<input type=\"text\" name=\"port\" value=\"%d\" >", g_persistent.vscplinkPort);
@@ -4298,6 +4297,13 @@ do_config_vscplink_get_handler(httpd_req_t *req)
       rv = nvs_set_u8(g_nvsHandle, "enableVscpLink", g_persistent.enableVscpLink);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to update vscp link srv enable [%s]", esp_err_to_name(rv));
+      }
+
+      // Heartbeat (an unchecked box is not sent)
+      g_persistent.bLinkHbeat =
+        (ESP_OK == httpd_query_key_value(buf, "hbeat", param, WEBPAGE_PARAM_SIZE)) && (NULL != strstr(param, "true"));
+      if (ESP_OK != nvs_set_u8(g_nvsHandle, "hbeat", g_persistent.bLinkHbeat)) {
+        ESP_LOGE(TAG, "Failed to update VSCP link server heartbeat");
       }
 
       // TLS, used from the next connection on
@@ -4615,7 +4621,12 @@ config_mqtt_get_handler(httpd_req_t *req)
   // Enable
   sprintf(buf, "<input type=\"checkbox\" name=\"enable\" value=\"true\" ");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
-  sprintf(buf, "%s><label for=\"lr\"> Enable</label>", g_persistent.enableMqtt ? "checked" : "");
+  sprintf(buf, "%s><label for=\"lr\"> Enable</label><br>", g_persistent.enableMqtt ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"hbeat\" value=\"true\" %s><label> Send heartbeat (every minute)</label><br>",
+          g_persistent.bMqttHbeat ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf,
@@ -4762,6 +4773,13 @@ do_config_mqtt_get_handler(httpd_req_t *req)
       nvs_set_u8(g_nvsHandle, "enableMqtt", g_persistent.enableMqtt);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to update MQTT enable [%s]", esp_err_to_name(rv));
+      }
+
+      // Heartbeat (an unchecked box is not sent)
+      g_persistent.bMqttHbeat =
+        (ESP_OK == httpd_query_key_value(buf, "hbeat", param, WEBPAGE_PARAM_SIZE)) && (NULL != strstr(param, "true"));
+      if (ESP_OK != nvs_set_u8(g_nvsHandle, "hbeat", g_persistent.bMqttHbeat)) {
+        ESP_LOGE(TAG, "Failed to update MQTT heartbeat");
       }
 
       // url
@@ -5124,12 +5142,7 @@ config_multicast_get_handler(httpd_req_t *req)
           g_persistent.bMcastHmac ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
-  // bMcastHbeat
-  sprintf(buf, "<br><input type=\"checkbox\" name=\"bMcastHbeat\" value=\"true\" ");
-  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
-  sprintf(buf,
-          "%s><label for=\"lr\"> Enable VSCP heartbeat on port 9598</label>",
-          g_persistent.bHeartbeat ? "checked" : "");
+  sprintf(buf, "<br><i>A heartbeat is sent every minute on port 9598.</i>");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf, "<button class=\"bgrn bgrn:hover\">Save</button></fieldset></form></div>");
@@ -5259,22 +5272,6 @@ do_config_multicast_get_handler(httpd_req_t *req)
         ESP_LOGE(TAG, "Failed to update multicast HMAC enable");
       }
 
-      // bMcastHbeat
-      if (ESP_OK == (rv = httpd_query_key_value(buf, "bMcastHbeat", param, WEBPAGE_PARAM_SIZE))) {
-        ESP_LOGD(TAG, "Found query parameter => bMcastHbeat=%s", param);
-        if (NULL != strstr(param, "true")) {
-          g_persistent.bHeartbeat = true;
-        }
-      }
-      else {
-        g_persistent.bHeartbeat = false;
-      }
-      // Write changed value to persistent storage
-      nvs_set_u8(g_nvsHandle, "bMcastHbeat", g_persistent.bHeartbeat);
-      if (rv != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to update multicast heartbeat enable [%s]", esp_err_to_name(rv));
-      }
-
       rv = nvs_commit(g_nvsHandle);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to commit updates to nvs\n");
@@ -5347,9 +5344,15 @@ config_udp_get_handler(httpd_req_t *req)
   sprintf(buf, "<input type=\"checkbox\" name=\"enabletx\" value=\"true\" ");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
     sprintf(buf,
-      "%s><label for=\"lr\"> Enable TX</label><br><br>",
+      "%s><label for=\"lr\"> Enable TX</label><br>",
       g_persistent.enableUdpTx ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"hbeat\" value=\"true\" %s><label> Send heartbeat (every minute)</label><br>",
+          g_persistent.bUdpHbeat ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, "<br>", HTTPD_RESP_USE_STRLEN);
 
   sprintf(
     buf,
@@ -5445,6 +5448,13 @@ do_config_udp_get_handler(httpd_req_t *req)
       nvs_set_u8(g_nvsHandle, "enableUdpTx", g_persistent.enableUdpTx);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to update UDP tx enable [%s]", esp_err_to_name(rv));
+      }
+
+      // Heartbeat (an unchecked box is not sent)
+      g_persistent.bUdpHbeat =
+        (ESP_OK == httpd_query_key_value(buf, "hbeat", param, WEBPAGE_PARAM_SIZE)) && (NULL != strstr(param, "true"));
+      if (ESP_OK != nvs_set_u8(g_nvsHandle, "hbeat", g_persistent.bUdpHbeat)) {
+        ESP_LOGE(TAG, "Failed to update UDP heartbeat");
       }
 
       // url
@@ -5568,7 +5578,12 @@ config_websockets_get_handler(httpd_req_t *req)
   // Enable
   sprintf(buf, "<input type=\"checkbox\" name=\"enable\" value=\"true\" ");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
-  sprintf(buf, "%s><label for=\"lr\"> Enable</label>", g_persistent.enableWebsock ? "checked" : "");
+  sprintf(buf, "%s><label for=\"lr\"> Enable</label><br>", g_persistent.enableWebsock ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"hbeat\" value=\"true\" %s><label> Send heartbeat (every minute)</label><br>",
+          g_persistent.bWsHbeat ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
 
   sprintf(buf, "<br>Port:<input type=\"text\" name=\"port\" value=\"%d\" >", g_persistent.websockPort);
@@ -5633,6 +5648,13 @@ do_config_websockets_get_handler(httpd_req_t *req)
       nvs_set_u8(g_nvsHandle, "enableWebsock", g_persistent.enableWebsock);
       if (rv != ESP_OK) {
         ESP_LOGE(TAG, "Failed to update Websockets enable [%s]", esp_err_to_name(rv));
+      }
+
+      // Heartbeat (an unchecked box is not sent)
+      g_persistent.bWsHbeat =
+        (ESP_OK == httpd_query_key_value(buf, "hbeat", param, WEBPAGE_PARAM_SIZE)) && (NULL != strstr(param, "true"));
+      if (ESP_OK != nvs_set_u8(g_nvsHandle, "bWsHbeat", g_persistent.bWsHbeat)) {
+        ESP_LOGE(TAG, "Failed to update websockets heartbeat");
       }
 
       // port
@@ -6484,9 +6506,15 @@ config_linkcli_get_handler(httpd_req_t *req)
                            "<div><form id=but3 class=\"button\" action='/docfglinkcli' method='get'><fieldset>");
 
   sprintf(buf,
-          "<input type=\"checkbox\" name=\"enable\" value=\"true\" %s><label> Enable</label><br><br>",
+          "<input type=\"checkbox\" name=\"enable\" value=\"true\" %s><label> Enable</label><br>",
           g_persistent.enableLinkCli ? "checked" : "");
   httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+
+  sprintf(buf,
+          "<input type=\"checkbox\" name=\"hbeat\" value=\"true\" %s><label> Send heartbeat (every minute)</label><br>",
+          g_persistent.bLinkCliHbeat ? "checked" : "");
+  httpd_resp_send_chunk(req, buf, HTTPD_RESP_USE_STRLEN);
+  httpd_resp_send_chunk(req, "<br>", HTTPD_RESP_USE_STRLEN);
 
   html_attr_escape(esc, sizeof(esc), g_persistent.linkCliHost);
   sprintf(buf,
@@ -6588,6 +6616,7 @@ do_config_linkcli_get_handler(httpd_req_t *req)
       esp_err_t rv = ESP_OK;
 
       g_persistent.enableLinkCli = linkcli_query_str(query, "enable", val, sizeof(val)) && (NULL != strstr(val, "true"));
+      g_persistent.bLinkCliHbeat = linkcli_query_str(query, "hbeat", val, sizeof(val)) && (NULL != strstr(val, "true"));
       g_persistent.linkCliRx     = linkcli_query_str(query, "rx", val, sizeof(val)) && (NULL != strstr(val, "true"));
       g_persistent.linkCliTls    = linkcli_query_str(query, "tls", val, sizeof(val)) && (NULL != strstr(val, "true"));
 
@@ -6649,6 +6678,7 @@ do_config_linkcli_get_handler(httpd_req_t *req)
       }
 
       rv |= nvs_set_u8(g_nvsHandle, "enableLinkCli", g_persistent.enableLinkCli);
+      rv |= nvs_set_u8(g_nvsHandle, "bLcliHbeat", g_persistent.bLinkCliHbeat);
       rv |= nvs_set_str(g_nvsHandle, "linkCliHost", g_persistent.linkCliHost);
       rv |= nvs_set_u16(g_nvsHandle, "linkCliPort", g_persistent.linkCliPort);
       rv |= nvs_set_str(g_nvsHandle, "linkCliUser", g_persistent.linkCliUser);

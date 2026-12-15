@@ -149,7 +149,7 @@ multicast, websockets) are counted. The node does not act on them yet.
 | VSCP link server | **On** | TCP 9598 | VSCP link protocol for clients such as VSCP Works. Login `vscp` / `secret`. Up to 2 connections at a time. Clients can send and read events, use a receive loop, set filters and masks, and read statistics and node information. Optional TLS with a self-signed certificate the node makes itself (EC P-256, kept in NVS namespace `linktls`); see [Security](security.md#encrypting-the-link-server-tls) |
 | VSCP link client | Off | 9598 | The node connects to a remote VSCP server, logs in and sends its events there. Can also fetch events. See [VSCP link client](link-client.md) |
 | MQTT | Off | 1883 | See [MQTT](#mqtt) |
-| Multicast | Off | UDP 9598, group `224.0.23.158` | VSCP multicast frames, TTL 10, AES encryption (on by default), heartbeat every 60 s |
+| Multicast | Off | UDP 9598, group `224.0.23.158` | VSCP multicast frames, TTL 10, AES encryption (on by default), heartbeat every 60 s (always) |
 | UDP | Off | UDP 33333 | VSCP UDP frames, send and receive switched on separately, default broadcast `255.255.255.255`, AES encryption (on by default) |
 | Websockets | Off | TCP 8884 | VSCP websocket protocols `/ws1` (text) and `/ws2` (JSON), login `vscp` / `secret`, credentials encrypted with the security key (AES-128, -192 or -256 by key length). If the port is set to the web port, the endpoints are served by the web server |
 
@@ -214,8 +214,8 @@ again.
   bits give the level: 1, 2 or 3), then the rest of the frame encrypted with
   AES-CBC and PKCS#7 padding, then the 16-byte IV. Each frame gets a new
   random IV.
-- The multicast heartbeat is always sent unencrypted, so other devices can
-  find the node.
+- The heartbeat is always sent unencrypted on UDP and multicast, also with
+  encryption or HMAC on, so other devices can find the node.
 - Received UDP and multicast frames are decrypted according to their type
   byte, with the same key.
 - **Websockets** use the same key. The login (`AUTH`) is always encrypted,
@@ -359,12 +359,12 @@ The pins depend on the chip the firmware is built for:
 | ------- | ------- |
 | Node name | `VSCP Smart meter i/f` |
 | Zone / subzone | 0 / 0 |
-| Node heartbeat | On, every 60 s (link server clients, link client, MQTT, UDP, websockets) |
+| Node heartbeat | Every 60 s; on for the link server, link client, MQTT, UDP and websockets (each can be turned off), always on multicast |
 | Web | Port 80, `vscp` / `secret` |
 | VSCP link server | On, port 9598, `vscp` / `secret`, TLS off |
 | VSCP link client | Off, port 9598, `admin` / `secret` |
 | MQTT | Off |
-| Multicast | Off, `224.0.23.158:9598`, encryption on, heartbeat on |
+| Multicast | Off, `224.0.23.158:9598`, encryption on, heartbeat always |
 | UDP | Off, `255.255.255.255:33333`, encryption on |
 | Websockets | Off, port 8884, `vscp` / `secret` |
 | Open box alert | Off, GPIO3 (ESP32-C3), 1250 mV no-magnet level, 100 mV threshold, alarm byte 100 |

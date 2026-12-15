@@ -60,6 +60,8 @@
 
 #include <vscp.h>
 #include <vscp-firmware-helper.h>
+#include <vscp-class.h>
+#include <vscp-type.h>
 
 #include "main.h"
 #include "txfilter_store.h"
@@ -674,14 +676,17 @@ udpsrv_tx_task(void *pvParameters)
              pev->vscp_type,
              pev->sizeData);
 
-    // Classic frame (encrypted when on), or an authenticated frame with HMAC on
+    // Classic frame (encrypted when on), or an authenticated frame with HMAC on.
+    // The node heartbeat is always sent unencrypted, so anyone can see the node.
+    bool heartbeat =
+      (VSCP_CLASS1_INFORMATION == pev->vscp_class) && (VSCP_TYPE_INFORMATION_NODE_HEARTBEAT == pev->vscp_type);
     static uint8_t encbuf[BUFFER_SIZE]; // Only this task
     size_t newlen = nodeframe_encode(&s_frame_ctx,
                                      encbuf,
                                      sizeof(encbuf),
                                      pev,
-                                     g_persistent.bUdpEncrypt,
-                                     g_persistent.bUdpHmac);
+                                     heartbeat ? false : g_persistent.bUdpEncrypt,
+                                     heartbeat ? false : g_persistent.bUdpHmac);
     vscp_fwhlp_deleteEvent(&pev);
     if (0 == newlen) {
       continue;

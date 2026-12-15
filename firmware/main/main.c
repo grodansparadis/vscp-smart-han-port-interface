@@ -133,7 +133,6 @@ node_persistent_config_t g_persistent = {
   .nodeName    = DEFAULT_NODE_NAME,
   .nodeZone    = DEFAULT_MODULE_ZONE,
   .nodeSubzone = DEFAULT_MODULE_SUBZONE,
-  .bNodeHeartbeat = DEFAULT_NODE_HEARTBEAT,
   .guid        = { 0 }, // Default GUID is constructed from MAC address
   .bootCnt     = 0,
   .pmkLen      = 16,                       // Key length in bytes: 16, 24 or 32
@@ -203,7 +202,11 @@ node_persistent_config_t g_persistent = {
   .multicastTtl    = DEFAULT_MULTICAST_TTL,
   .bMcastEncrypt   = DEFAULT_MULTICAST_ENCRYPTION,
   .bMcastHmac      = DEFAULT_MULTICAST_HMAC,
-  .bHeartbeat      = DEFAULT_MULTICAST_HEARTBEAT,
+  .bLinkHbeat      = DEFAULT_LINK_HEARTBEAT,
+  .bLinkCliHbeat   = DEFAULT_LINKCLI_HEARTBEAT,
+  .bMqttHbeat      = DEFAULT_MQTT_HEARTBEAT,
+  .bUdpHbeat       = DEFAULT_UDP_HEARTBEAT,
+  .bWsHbeat        = DEFAULT_WEBSOCK_HEARTBEAT,
 
   // UDP
   .enableUdpRx = DEFAULT_UDP_RX_ENABLE,
@@ -280,8 +283,10 @@ transport_queue_event(transport_t *ptr, const vscp_event_t *pev, const char *nam
 // dispatch_event_to_transports
 //
 
+// heartbeat: the node heartbeat, sent only to the transports that have their
+// heartbeat setting on (and not to multicast: it sends its own)
 static int
-dispatch_event(const vscp_event_t *pev, bool to_multicast)
+dispatch_event(const vscp_event_t *pev, bool heartbeat)
 {
   if (NULL == pev) {
     return VSCP_ERROR_INVALID_POINTER;
@@ -290,29 +295,29 @@ dispatch_event(const vscp_event_t *pev, bool to_multicast)
   // VSCP link - all open tcp/ip link clients
   if (g_persistent.enableVscpLink) {
     for (int i = 0; i < MAX_TCP_CONNECTIONS; i++) {
-      if (tr_tcpsrv[i].open) {
+      if (tr_tcpsrv[i].open && (!heartbeat || g_persistent.bLinkHbeat)) {
         transport_queue_event(&tr_tcpsrv[i], pev, "VSCP link");
       }
     }
   }
 
-  if (g_persistent.enableLinkCli && tr_linkclient.open) {
+  if (g_persistent.enableLinkCli && tr_linkclient.open && (!heartbeat || g_persistent.bLinkCliHbeat)) {
     transport_queue_event(&tr_linkclient, pev, "VSCP link client");
   }
 
-  if (g_persistent.enableMqtt) {
+  if (g_persistent.enableMqtt && (!heartbeat || g_persistent.bMqttHbeat)) {
     transport_queue_event(&tr_mqtt, pev, "MQTT");
   }
 
-  if (to_multicast && g_persistent.enableMulticast && txfilter_allow(TXFILTER_MULTICAST, pev)) {
+  if (!heartbeat && g_persistent.enableMulticast && txfilter_allow(TXFILTER_MULTICAST, pev)) {
     transport_queue_event(&tr_multicast, pev, "Multicast");
   }
 
-  if (g_persistent.enableUdpTx && txfilter_allow(TXFILTER_UDP, pev)) {
+  if (g_persistent.enableUdpTx && (!heartbeat || g_persistent.bUdpHbeat) && txfilter_allow(TXFILTER_UDP, pev)) {
     transport_queue_event(&tr_udp, pev, "UDP");
   }
 
-  if (g_persistent.enableWebsock) {
+  if (g_persistent.enableWebsock && (!heartbeat || g_persistent.bWsHbeat)) {
     transport_queue_event(&tr_websockets, pev, "Websocket");
   }
 
@@ -324,15 +329,15 @@ dispatch_event(const vscp_event_t *pev, bool to_multicast)
 int
 dispatch_event_to_transports(const vscp_event_t *pev)
 {
-  return dispatch_event(pev, true);
+  return dispatch_event(pev, false);
 }
 
 ///////////////////////////////////////////////////////////////////////////////
 // send_node_heartbeat
 //
-// CLASS1.INFORMATION, Type=9 Node heartbeat to the tcp/ip link clients, the
-// link client, MQTT, UDP and websockets. Multicast sends its own heartbeat on
-// the announce port (multicastsrv.c), so it is left out here.
+// CLASS1.INFORMATION, Type=9 Node heartbeat to the VSCP link server's
+// clients, the link client, MQTT, UDP and websockets, each when its heartbeat setting is
+// on. Multicast sends its own heartbeat on port 9598 (multicastsrv.c).
 //
 
 // Wall clock is set (SNTP) once it is past this (Nov 2023)
@@ -341,10 +346,6 @@ dispatch_event_to_transports(const vscp_event_t *pev)
 static void
 send_node_heartbeat(void)
 {
-  if (!g_persistent.bNodeHeartbeat) {
-    return;
-  }
-
   uint8_t data[3] = { 0, g_persistent.nodeZone, g_persistent.nodeSubzone };
 
   vscp_event_t ev;
@@ -368,7 +369,7 @@ send_node_heartbeat(void)
   ev.sizeData = sizeof(data);
   ev.pdata    = data;
 
-  dispatch_event(&ev, false);
+  dispatch_event(&ev, true);
   ESP_LOGD(TAG, "Node heartbeat sent");
 }
 
@@ -887,9 +888,49 @@ initPersistentStorage(void)
                          nvs_get_u8,
                          nvs_set_u8,
                          g_nvsHandle,
-                         "bNodeHbeat",
-                         g_persistent.bNodeHeartbeat,
-                         DEFAULT_NODE_HEARTBEAT,
+                         "bLinkHbeat",
+                         g_persistent.bLinkHbeat,
+                         DEFAULT_LINK_HEARTBEAT,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "bLcliHbeat",
+                         g_persistent.bLinkCliHbeat,
+                         DEFAULT_LINKCLI_HEARTBEAT,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "bMqttHbeat",
+                         g_persistent.bMqttHbeat,
+                         DEFAULT_MQTT_HEARTBEAT,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "bUdpHbeat",
+                         g_persistent.bUdpHbeat,
+                         DEFAULT_UDP_HEARTBEAT,
+                         TAG,
+                         "%d");
+
+  NVS_GET_OR_SET_DEFAULT(u8,
+                         nvs_get_u8,
+                         nvs_set_u8,
+                         g_nvsHandle,
+                         "bWsHbeat",
+                         g_persistent.bWsHbeat,
+                         DEFAULT_WEBSOCK_HEARTBEAT,
                          TAG,
                          "%d");
 
@@ -1182,16 +1223,6 @@ initPersistentStorage(void)
                          "bMcastEncrypt",
                          g_persistent.bMcastEncrypt,
                          DEFAULT_MULTICAST_ENCRYPTION,
-                         TAG,
-                         "%d");
-
-  NVS_GET_OR_SET_DEFAULT(u8,
-                         nvs_get_u8,
-                         nvs_set_u8,
-                         g_nvsHandle,
-                         "bMcastHbeat",
-                         g_persistent.bHeartbeat,
-                         DEFAULT_MULTICAST_HEARTBEAT,
                          TAG,
                          "%d");
 

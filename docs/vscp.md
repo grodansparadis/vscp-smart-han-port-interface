@@ -34,7 +34,7 @@ one maker understands events from another. Some classes used by this node:
 | CLASS2.MEASUREMENT_STR (1040) and other measurement classes | 13 energy, 14 power, 5 current, 16 voltage, … | Every `event-interval`, one event per reading. See [Events](vscp-events.md) |
 | CLASS1.ALARM (1) | 2 Alarm occurred, 13 Alarm reset | A [P1 parser alarm](p1-parser.md#alarms) or a [power sensing](power-sensing.md) rule triggers |
 | CLASS1.CONTROL (30) | 5 TurnOn, 6 TurnOff | A [power sensing](power-sensing.md) rule is set up to send them, for example for [load shedding](examples.md#turning-off-loads-when-the-site-draws-too-much) |
-| CLASS1.INFORMATION (20) | 9 Node heartbeat | Every 60 s: to the VSCP link server's clients, the link client, MQTT, UDP and websockets (**Module → Send a node heartbeat**, on by default), and on multicast port 9598 (**Multicast → heartbeat**, its own setting). Data: 0, zone, subzone |
+| CLASS1.INFORMATION (20) | 9 Node heartbeat | Every 60 s. To the VSCP link server's clients, the link client, MQTT, UDP and websockets, each with its own **Send heartbeat** setting (on by default). Always on multicast (port 9598) when multicast is enabled. Data: 0, zone, subzone |
 
 ### Level I and Level II
 

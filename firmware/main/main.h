@@ -197,7 +197,6 @@ typedef struct {
 #define DEFAULT_ENCRYPTION_LEVEL VSCP_ENCRYPTION_AES128 // 0 = none, 1 = AES128, 2 = AES192, 3 = AES256
 #define DEFAULT_MODULE_ZONE      0  // VSCP zone for module
 #define DEFAULT_MODULE_SUBZONE   0  // VSCP subzone for module
-#define DEFAULT_NODE_HEARTBEAT   true // Node heartbeat on the link, MQTT, UDP and websockets
 
 #define DEFAULT_LOG_URL  " "
 #define DEFAULT_LOG_PORT 514
@@ -254,7 +253,13 @@ typedef struct {
 #define DEFAULT_MULTICAST_PORT       9598
 #define DEFAULT_MULTICAST_TTL        10
 #define DEFAULT_MULTICAST_ENCRYPTION true // AES-128 with the module key
-#define DEFAULT_MULTICAST_HEARTBEAT  true
+// Node heartbeat (CLASS1.INFORMATION, Type=9) every minute, per transport.
+// Multicast always sends it (on port 9598) when multicast is enabled.
+#define DEFAULT_LINK_HEARTBEAT     true // VSCP link server clients
+#define DEFAULT_LINKCLI_HEARTBEAT  true // VSCP link client
+#define DEFAULT_MQTT_HEARTBEAT     true
+#define DEFAULT_UDP_HEARTBEAT      true
+#define DEFAULT_WEBSOCK_HEARTBEAT  true
 #define DEFAULT_MULTICAST_HMAC       false // Receivers must support authenticated frames
 
 #define DEFAULT_UDP_RX_ENABLE  false
@@ -294,7 +299,6 @@ typedef struct {
   char nodeName[32];  // User name for node
   uint8_t nodeZone;   // VSCP zone for node
   uint8_t nodeSubzone; // VSCP subzone for node
-  uint8_t bNodeHeartbeat; // Node heartbeat (CLASS1.INFORMATION, Type=9) every minute
   uint8_t guid[16];   // GUID for node (default: Constructed from MAC address)
   uint8_t encryptLvl; // Encryption for UDP and multicast (0 = none, 1 = AES128, 2 = AES192, 3 = AES256)
   uint8_t pmk[32];    // System security key: 16 (AES128), 24 (AES192) or 32 (AES256) bytes used
@@ -378,7 +382,12 @@ typedef struct {
   uint8_t multicastTtl;    // Multicast TTL
   uint8_t bMcastEncrypt;   // Enable encryption for multicast messages
   uint8_t bMcastHmac;      // Authenticated frames only (AES + HMAC-SHA-256), send and receive
-  uint8_t bHeartbeat;      // Enable heartbeat messages on multicast
+  // Node heartbeat on/off per transport (multicast always sends it)
+  uint8_t bLinkHbeat;    // VSCP link server clients
+  uint8_t bLinkCliHbeat; // VSCP link client
+  uint8_t bMqttHbeat;    // MQTT
+  uint8_t bUdpHbeat;     // UDP
+  uint8_t bWsHbeat;      // Websockets
 
   // UDP interface
   uint8_t enableUdpRx; // Enable UDP receive

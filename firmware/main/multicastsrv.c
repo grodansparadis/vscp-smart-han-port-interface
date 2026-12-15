@@ -185,8 +185,7 @@ static nodeframe_ctx_t s_rx_ctx = { .name = "multicast" };
 // socket - Socket to send event on
 //
 // This function is not used directly but is called from the multicast_tx_task which sends out
-// heartbeat events on a regular basis. The heartbeat is sent unencrypted, or as an authenticated
-// frame when HMAC is on for multicast.
+// heartbeat events on a regular basis. The heartbeat is always sent unencrypted.
 // is is always sent out on port 9598
 //
 
@@ -242,9 +241,8 @@ multicast_send_heartbeat(int sock)
     return VSCP_ERROR_SUCCESS;
   }
 
-  // Plain, so anyone on the network can see the node. With HMAC on it is an
-  // authenticated frame like everything else the node sends, because
-  // receivers that require HMAC (the node itself too) drop plain frames.
+  // Always plain (also with encryption or HMAC on), so anyone on the network
+  // can see the node. Receivers that require HMAC drop it.
   size_t size = vscp_fwhlp_getFrameSizeFromEvent(pev) + NODEFRAME_OVERHEAD;
   frame       = calloc(1, size);
   if (NULL == frame) {
@@ -252,7 +250,7 @@ multicast_send_heartbeat(int sock)
     vscp_fwhlp_deleteEvent(&pev);
     return VSCP_ERROR_MEMORY;
   }
-  len = (uint16_t) nodeframe_encode(&s_tx_ctx, frame, size, pev, false, g_persistent.bMcastHmac);
+  len = (uint16_t) nodeframe_encode(&s_tx_ctx, frame, size, pev, false, false);
   if (0 == len) {
     vscp_fwhlp_deleteEvent(&pev);
     free(frame);
@@ -368,7 +366,8 @@ multicast_tx_task(void *pvParameters)
     //   }
     // }
 
-    if (g_persistent.bHeartbeat && (xTaskGetTickCount() - lastHeartbeatSent) > pdMS_TO_TICKS(60000)) {
+    // Always sent when multicast is on (this task only runs then)
+    if ((xTaskGetTickCount() - lastHeartbeatSent) > pdMS_TO_TICKS(60000)) {
       if (VSCP_ERROR_SUCCESS != multicast_send_heartbeat(sock)) {
         ESP_LOGE(TAG, "Failed to send heartbeat event");
       }
@@ -572,7 +571,7 @@ multicast_start(void)
 {
   crcInit();
 
-  // Sends the node's events, and the heartbeat when that is on
+  // Sends the node's events and the heartbeat
   xTaskCreate(multicast_tx_task, "multicast_tx", 5 * 1024, NULL, 5, NULL);
 #ifdef CONFIG_EXAMPLE_IPV6
   xTaskCreate(udpsrv_tx_task, "multicast_tx", 5 * 1024, (void *) AF_INET6, 5, NULL);
