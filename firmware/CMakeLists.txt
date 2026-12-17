@@ -9,7 +9,7 @@ if("${BUILD_COUNTER}" STREQUAL "")
     set(BUILD_COUNTER 0)
 endif()
 math(EXPR BUILD_COUNTER_NEXT "${BUILD_COUNTER} + 1")
-set(PROJECT_VER "0.0.1.${BUILD_COUNTER_NEXT}")
+set(PROJECT_VER "0.0.2.${BUILD_COUNTER_NEXT}")
 
 # Each build raises the counter (tools/increment_build.py). Configure again
 # when it changes, so the version (and compile date) in the image follow the

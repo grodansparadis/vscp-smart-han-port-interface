@@ -7,6 +7,18 @@ tagged, rename **Unreleased** to the version and date, and start a new
 
 ## Unreleased
 
+## v0.0.2 - 2026-12-17
+
+Firmware version 0.0.2.
+
+- VSCP registers: the node answers register read and write on every transport, as a VSCP Level II node (vscp-firmware's Level II node in its own task), and VSCP Works can read them. Standard registers (GUID, MDF location, firmware version, user id) at 0xffffff80, also reachable with Level I and proxy requests. User registers: zone, subzone and heartbeat bits (read/write, saved), enabled transports and status, and the restart/sent/received/error counters at 0x00-0x1F; the 26 meter readings at 0x100-0x167 (32-bit signed: Wh/varh, W/var, 0.1 V, 0.01 A). One flat register space, as VSCP Works' "Full Level II" mode reads it. A missing register reads as zero; a write to a read-only register is answered with the unchanged value
+- MDF: `mdf/smp1_0.json` (registers, remote variables, events, firmware files), at eurosource.se/smp1_0.json; VSCP's MDF parser reads it without warnings
+- Heartbeat (CLASS1.INFORMATION, Type=9) on every transport: link server, link client, MQTT, UDP and websockets, each with its own "Send heartbeat" setting (on by default). Multicast always sends its heartbeat when multicast is on. The heartbeat is always sent unencrypted on UDP and multicast, so other devices can find the node
+- Fix: with the multicast heartbeat off, no multicast events were sent
+- Fix: zone and subzone set on the Module page were lost at restart
+- Fix: a link server client got most of a large register read dropped (queues are now 64 events for the link server, 32 for the other transports); the pause between answers was a thousand times too short (the timestamp was in nanoseconds, not microseconds)
+- Firmware: the ESP-IDF common CA bundle instead of the full one (41.6 KB smaller, 81.5 KB free in the app partition). A link server signed by a CA that is only in the full list must use the fingerprint check
+- Docs: the PDF manual is attached to every release (`vscp-smart-han-port-interface-<tag>.pdf`); a release without docs gets the current manual
 ## v0.0.1 - 2026-12-15
 
 First release. Firmware version 0.0.1.618.

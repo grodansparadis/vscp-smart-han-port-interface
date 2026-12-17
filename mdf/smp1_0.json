@@ -4,8 +4,8 @@
     "copyright": "(C) Ake Hedman, the VSCP project 2026",
     "level": 2,
     "model": "A",
-    "version": "0.0.1",
-    "changed": "2026-12-15",
+    "version": "0.0.2",
+    "changed": "2026-12-17",
     "buffersize": 512,
     "description": [
       {
@@ -92,6 +92,42 @@
       },
       {
         "firmware": [
+          {
+            "name": "Firmware 0.0.2",
+            "target": "ESP32C3",
+            "targetcode": 0,
+            "url": "https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/v0.0.2/vscp_smart_p1-v0.0.2.bin",
+            "format": "bin",
+            "size": 1819056,
+            "date": "2026-12-17",
+            "version_major": 0,
+            "version_minor": 0,
+            "version_patch": 2,
+            "description": [
+              {
+                "en": "Application image, for a firmware update from the web interface (Firmware page) or OTA"
+              }
+            ],
+            "md5sum": "e199951e72f2ecc83b325ef6b4a04966"
+          },
+          {
+            "name": "Firmware 0.0.2, complete flash image",
+            "target": "ESP32C3",
+            "targetcode": 0,
+            "url": "https://github.com/grodansparadis/vscp-smart-han-port-interface/releases/download/v0.0.2/vscp-smart-han-v0.0.2-esp32c3-merged.bin",
+            "format": "bin",
+            "size": 1950128,
+            "date": "2026-12-17",
+            "version_major": 0,
+            "version_minor": 0,
+            "version_patch": 2,
+            "description": [
+              {
+                "en": "Bootloader, partition table and application in one image, written at address 0 with esptool (a new or erased board)"
+              }
+            ],
+            "md5sum": "ed71a0ab3014dd2ccf5b2fa8db8a5f18"
+          },
           {
             "name": "Firmware 0.0.1",
             "target": "ESP32C3",
